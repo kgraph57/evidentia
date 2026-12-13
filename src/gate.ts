@@ -56,8 +56,11 @@ function locate(raw: string): Locator | null {
   return null;
 }
 
-/** "Surname AB, et al. Title. Journal. 2015." names a paper even without volume and page. */
-const namesPaper = (raw: string): boolean => /\bet\s+al\b/.test(raw) && /\b(?:19|20)\d{2}\b/.test(raw) && !/\bIn:|\beds?\b|Press\b|Publish|Elsevier|Springer\b|arXiv/i.test(raw) && writesTitle(raw);
+const PUBLISHER = /\bIn:|\beds?\b|Press\b|Publish|Elsevier|Springer\b|Penguin|Random House|Routledge|McGraw|Books?\b|Brookes|Pearson|Wiley\b|Freeman\b|arXiv|https?:/i;
+const PERSON = /^\s*\p{Lu}[\p{L}'’-]+(?:\s\p{Lu}[\p{L}'’-]+)?,?\s+(?:[A-Z]{1,3}\b|[A-Z]\.)/u;
+
+/** "Surname AB, et al. Title. Journal. 2015." and 'Roe, L. "Title." Journal, 2019.' name a paper even without volume and page. */
+const namesPaper = (raw: string): boolean => (/\bet\s+al\b/.test(raw) || PERSON.test(raw)) && /\b(?:19|20)\d{2}\b/.test(raw) && !PUBLISHER.test(raw);
 const HEADING = /^#{1,6}\s*(?:\d+[.．]\s*)?(?:主な)?(?:参考文献|引用文献|参考・出典|出典|文献|References|Bibliography)/i;
 
 export function normalize(s: string): string {
@@ -109,7 +112,7 @@ export function extractReferences(text: string): Reference[] {
       const doi = piece.match(DOI)?.[0] ?? (arxiv && `10.48550/arxiv.${arxiv}`);
       const pmid = piece.match(PMID)?.[1];
       const listed = section && /^\s*(?:[-*]\s|\[?\d{1,3}[\].)]|【\d+】)/.test(piece) && normalize(piece).length > 12;
-      const isArticle = Boolean(doi || pmid || locate(piece) || (listed && namesPaper(piece)));
+      const isArticle = Boolean(doi || pmid || locate(piece) || (listed && namesPaper(piece.replace(/^\s*(?:[-*•]\s*|\[?\d{1,3}[\].)]\s*|【\d+】)/, ''))));
       if (!isArticle && !listed) continue;
       const raw = piece.length > 900 ? windowAround(piece, doi ?? pmid ?? locate(piece)?.text ?? '') : piece;
       const body = raw.replace(/^\s*(?:[-*]\s+|\[?\d{1,3}[\].)]\s*|【\d+】)/, '');

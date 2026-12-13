@@ -181,3 +181,12 @@ test('a legacy entry never covers a journal article', () => {
   const [ref] = extractReferences(text);
   assert.equal(unproven([{ file: 'a.md', text }], { [ref!.key]: { status: 'legacy', source: '', date: '2026-12-13' } }).length, 1);
 });
+
+test('an invented paper without volume or page is still an article', () => {
+  const kind = (line: string) => extractReferences(`## 参考文献\n- ${line}`)[0]?.kind;
+  assert.equal(kind('Roe, L. “Cognitive Biases at the End of Life: A Systematic Review.” Psycho-Oncology Letters, 2019.'), 'article');
+  assert.equal(kind('Faigenbaum AD, Myer GD. Resistance training among young athletes: safety, efficacy and injury prevention effects. Br J Sports Med, 2010.'), 'article');
+  assert.equal(kind('Corona G, et al. European Urology, 2014.'), 'article');
+  assert.equal(kind('Kaufman J. The First 20 Hours: How to Learn Anything… Fast! Penguin; 2013.'), 'other');
+  assert.equal(kind('World Health Organization. Measles Fact Sheet. WHO; 2024.'), 'other');
+});
