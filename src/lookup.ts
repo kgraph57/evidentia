@@ -119,7 +119,7 @@ export function createLookup(fetchImpl: typeof fetch = fetch): Lookup {
       const done = (): boolean => found.some((r) => compare(raw, r).length === 0);
       const first = raw.match(/^\W*(\p{Lu}[\p{L}'’-]+)/u)?.[1];
       if (locator) {
-        found.push(...(await pubmed(`${locator.page}[pg] AND ${locator.volume}[vi] AND ${locator.year}[dp]${first ? ` AND ${first}[au]` : ''}`)));
+        found.push(...(await pubmed(`${locator.page}[pg]${locator.volume ? ` AND ${locator.volume}[vi]` : ''} AND ${locator.year}[dp]${first ? ` AND ${first}[au]` : ''}`)));
         if (done()) return found;
       }
       const words = titleWords(raw);

@@ -158,3 +158,26 @@ test('a date with month and day before the volume is still a journal article', (
   const [ref] = extractReferences('- Koşar ŞN, Koz M, Yiğit Z. Effects of Sodium Citrate Ingestion on Repeated Sprint Ability in Male Soccer Players. J Strength Cond Res. 2024 Jan 1;38(1):101-106.');
   assert.equal(ref!.kind, 'article');
 });
+
+test('APA, Cochrane without a volume, year-last and unnumbered papers are all articles', () => {
+  for (const line of [
+    '- Holwerda, H. R., et al. (2018). No differences between soy vs whey protein on gains in muscle mass and strength. Int J Sport Nutr Exerc Metab., 28(4), 386–397.•',
+    '- Russell KF, et al. Glucocorticoids for croup. Cochrane Database Syst Rev. 2011;(1):CD001955.',
+    '- 出羽彩ほか. 腎移植後パルボウイルスB19感染による赤芽球癆を発症した一例. 移植 55(3):325-330, 2020.',
+    '- Tessier A-J, Wang F, et al. Optimal dietary patterns for healthy aging. Nature Medicine. 2025.',
+    '- Nori H, King N, McKinney SM, et al. Capabilities of GPT-4 on Medical Challenge Problems. arXiv:2303.13375. 2023.',
+  ]) assert.equal(extractReferences(`## References\n${line}`)[0]!.kind, 'article', line);
+  assert.equal(extractReferences('## References\n- Palmer LS, Palmer JS. Management of abnormalities of the external genitalia in boys. In: Kliegman RM, et al., eds. Nelson Textbook of Pediatrics. 21st ed. Elsevier; 2020.')[0]!.kind, 'other');
+});
+
+test('an APA reference is compared on volume, issue and page', () => {
+  const rec: PaperRecord = { id: 'x', title: 'Prospective study of the association between sleep-disordered breathing and hypertension.', authors: ['Peppard PE', 'Young T'], years: [2000], volume: '342', issue: '19', firstPage: '1378' };
+  assert.deepEqual(compare('Peppard, P. E., et al. (2000). Prospective study of the association between sleep-disordered breathing and hypertension. New England Journal of Medicine, 342(19), 1378–1384.•', rec), []);
+  assert.deepEqual(compare('Peppard, P. E., et al. (2000). Prospective study of the association between sleep-disordered breathing and hypertension. New England Journal of Medicine, 343(19), 1378–1384.•', rec), ['volume: 343']);
+});
+
+test('a legacy entry never covers a journal article', () => {
+  const text = '## References\n- Russell KF, et al. Glucocorticoids for croup. Cochrane Database Syst Rev. 2011;(1):CD001955.';
+  const [ref] = extractReferences(text);
+  assert.equal(unproven([{ file: 'a.md', text }], { [ref!.key]: { status: 'legacy', source: '', date: '2026-12-13' } }).length, 1);
+});

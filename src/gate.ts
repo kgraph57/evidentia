@@ -35,7 +35,29 @@ export type Verdict =
 
 const DOI = /\b10\.\d{4,9}\/[-._;()/:a-zA-Z0-9<>]+/;
 const PMID = /(?:PMID[:：]?\s*|pubmed\.ncbi\.nlm\.nih\.gov\/)(\d{4,8})(?!\d)/i;
-const LOCATOR = /\b((?:19|20)\d{2})\b[^;:\d]{0,14}(?:\d{1,2}(?:\s*[-–]\s*\d{1,2})?\s*)?;\s*(\d{1,4})\s*(?:\(([^)]{1,20})\)|（([^）]{1,20})）)?\s*[:：]\s*([A-Za-z]{0,3}\d+)/;
+const PAGE = String.raw`([A-Za-z]{0,3}\d+)`;
+const YEAR = String.raw`((?:19|20)\d{2})`;
+const ISSUE = String.raw`(?:[(（]([^)）]{1,20})[)）])?`;
+const LOCATORS: Array<[RegExp, (m: RegExpMatchArray) => Omit<Locator, 'text'>]> = [
+  [new RegExp(String.raw`\b${YEAR}\b[^;:\d]{0,14}(?:\d{1,2}(?:\s*[-–]\s*\d{1,2})?\s*)?;\s*(\d{1,4})\s*${ISSUE}\s*[:：]\s*${PAGE}`), (m) => ({ year: m[1]!, volume: m[2], issue: m[3], page: m[4]! })],
+  [new RegExp(String.raw`\b${YEAR}\s*;\s*\((\d{1,3})\)\s*[:：]\s*${PAGE}`), (m) => ({ year: m[1]!, issue: m[2], page: m[3]! })],
+  [new RegExp(String.raw`\(${YEAR}[a-z]?(?:,[^)]*)?\)[^]*?,\s*(\d{1,4})\s*${ISSUE}\s*,\s*(?:pp?\.?\s*)?${PAGE}(?=\s*[-–.•]|\s*$)`), (m) => ({ year: m[1]!, volume: m[2], issue: m[3], page: m[4]! })],
+  [new RegExp(String.raw`(?<![\d.:])(\d{1,4})\s*${ISSUE}\s*[:：]\s*${PAGE}(?:\s*[-–]\s*\w+)?\s*[,，、.]?\s*[(（]?${YEAR}(?!\d)`), (m) => ({ volume: m[1], issue: m[2], page: m[3]!, year: m[4]! })],
+];
+
+interface Locator { text: string; year: string; volume?: string; issue?: string; page: string }
+
+/** Year, volume, issue and page, in Vancouver, APA, Cochrane or year-last order. */
+function locate(raw: string): Locator | null {
+  for (const [pattern, read] of LOCATORS) {
+    const m = raw.match(pattern);
+    if (m) return { text: m[0], ...read(m) };
+  }
+  return null;
+}
+
+/** "Surname AB, et al. Title. Journal. 2015." names a paper even without volume and page. */
+const namesPaper = (raw: string): boolean => /\bet\s+al\b/.test(raw) && /\b(?:19|20)\d{2}\b/.test(raw) && !/\bIn:|\beds?\b|Press\b|Publish|Elsevier|Springer\b|arXiv/i.test(raw) && writesTitle(raw);
 const HEADING = /^#{1,6}\s*(?:\d+[.．]\s*)?(?:主な)?(?:参考文献|引用文献|参考・出典|出典|文献|References|Bibliography)/i;
 
 export function normalize(s: string): string {
@@ -83,12 +105,13 @@ export function extractReferences(text: string): Reference[] {
         if (piece.length < 60) continue;
       }
       const ids = [...piece.matchAll(new RegExp(DOI.source, 'g'))].length;
-      const doi = piece.match(DOI)?.[0];
+      const arxiv = piece.match(/arXiv[:：\s]*(\d{4}\.\d{4,5})/i)?.[1];
+      const doi = piece.match(DOI)?.[0] ?? (arxiv && `10.48550/arxiv.${arxiv}`);
       const pmid = piece.match(PMID)?.[1];
-      const isArticle = Boolean(doi || pmid || LOCATOR.test(piece));
       const listed = section && /^\s*(?:[-*]\s|\[?\d{1,3}[\].)]|【\d+】)/.test(piece) && normalize(piece).length > 12;
+      const isArticle = Boolean(doi || pmid || locate(piece) || (listed && namesPaper(piece)));
       if (!isArticle && !listed) continue;
-      const raw = piece.length > 900 ? windowAround(piece, doi ?? pmid ?? piece.match(LOCATOR)?.[0] ?? '') : piece;
+      const raw = piece.length > 900 ? windowAround(piece, doi ?? pmid ?? locate(piece)?.text ?? '') : piece;
       const body = raw.replace(/^\s*(?:[-*]\s+|\[?\d{1,3}[\].)]\s*|【\d+】)/, '');
       const key = createHash('sha256').update(normalize(body)).digest('hex').slice(0, 16);
       if (seen.has(key)) continue;
@@ -223,7 +246,7 @@ export function compare(raw: string, rec: PaperRecord): string[] {
   const problems: string[] = [];
   const title = titleMatches(raw, rec.title);
   const { names, leading } = writtenAuthors(raw, title);
-  const locator = raw.match(LOCATOR);
+  const locator = locate(raw);
   const people = rec.authors.filter((a) => !CORPORATE.test(a));
   if (!title) {
     const lead = people[0] ? surname(people[0]) : '';
@@ -240,12 +263,12 @@ export function compare(raw: string, rec: PaperRecord): string[] {
   }
   const years = [...raw.replace(new RegExp(DOI.source, 'g'), ' ').matchAll(/(?<!\d)((?:19|20)\d{2})(?!\d)/g)].map((m) => Number(m[1]));
   if (locator) {
-    const [, y, vol, issueA, issueB, page] = locator;
-    const issue = (issueA ?? issueB)?.replace(/^No\.?\s*(?:RR-|SS-)?/i, '');
+    const { year: y, volume: vol, page } = locator;
+    const issue = locator.issue?.replace(/^No\.?\s*(?:RR-|SS-)?/i, '');
     if (rec.years.length && !rec.years.includes(Number(y))) problems.push(`year: ${y}`);
     const recVolume = rec.volume?.replace(/\s*(?:Suppl|Pt|Spec).*$/i, '');
     const cochrane = /^cd\d/i.test(page!) && vol === rec.issue;
-    if (recVolume && vol !== recVolume && !cochrane) problems.push(`volume: ${vol}`);
+    if (recVolume && vol && vol !== recVolume && !cochrane) problems.push(`volume: ${vol}`);
     if (rec.issue && issue && !/suppl|pt/i.test(issue + rec.issue) && squash(issue) !== squash(rec.issue) && !squash(rec.issue).startsWith(squash(issue)) && !squash(issue).startsWith(squash(rec.issue))) problems.push(`issue: ${issue}`);
     if (rec.firstPage && squash(page!) !== squash(rec.firstPage) && squash(page!) !== squash(rec.firstPage).replace(/(?<=\d)[a-z]$/, '')) problems.push(`page: ${page}`);
   } else if (title && years.length && rec.years.length && !years.some((y) => rec.years.includes(y))) {
@@ -267,7 +290,7 @@ export function formatRecord(r: PaperRecord): string {
 export interface Lookup {
   byPmid(pmid: string): Promise<PaperRecord | null>;
   byDoi(doi: string): Promise<PaperRecord | null>;
-  search(raw: string, locator: { year: string; volume: string; page: string } | null): Promise<PaperRecord[]>;
+  search(raw: string, locator: { year: string; volume?: string; page: string } | null): Promise<PaperRecord[]>;
 }
 
 export async function verifyReference(ref: Reference, lookup: Lookup): Promise<Verdict> {
@@ -289,8 +312,7 @@ export async function verifyReference(ref: Reference, lookup: Lookup): Promise<V
   };
   const first = settled();
   if (first) return first;
-  const m = ref.raw.match(LOCATOR);
-  found.push(...(await lookup.search(ref.raw, m ? { year: m[1]!, volume: m[2]!, page: m[5]! } : null)));
+  found.push(...(await lookup.search(ref.raw, locate(ref.raw))));
   const second = settled();
   if (second) return second;
   const near = found
@@ -337,5 +359,5 @@ export function readable(file: string, text: string): string {
 
 /** Offline check: every reference needs an entry. This is what blocks a build. */
 export function unproven(files: Array<{ file: string; text: string }>, ledger: Ledger): GateFailure[] {
-  return files.flatMap(({ file, text }) => extractReferences(text).filter((ref) => !ledger[ref.key]).map((ref) => ({ file, ref })));
+  return files.flatMap(({ file, text }) => extractReferences(text).filter((ref) => !ledger[ref.key] || (ledger[ref.key]!.status === 'legacy' && ref.kind === 'article')).map((ref) => ({ file, ref })));
 }
