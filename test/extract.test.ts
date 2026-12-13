@@ -141,6 +141,9 @@ for (const heading of [
   '**References**',
   '## **参考文献**',
   '## 7. References',
+  '## Works cited',
+  '## 参考資料',
+  '## 主な参考文献',
 ]) {
   test(`reads a list without identifiers under the Markdown heading "${heading}"`, () => {
     const c = extractCitations(`# Article\n\nBody text.\n\n${heading}\n\n1. ${ALPHA}\n2. ${BETA}\n`);
