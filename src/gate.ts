@@ -35,7 +35,7 @@ export type Verdict =
 
 const DOI = /\b10\.\d{4,9}\/[-._;()/:a-zA-Z0-9<>]+/;
 const PMID = /(?:PMID[:：]?\s*|pubmed\.ncbi\.nlm\.nih\.gov\/)(\d{4,8})(?!\d)/i;
-const LOCATOR = /\b((?:19|20)\d{2})\b[^;:\d]{0,14};\s*(\d{1,4})\s*(?:\(([^)]{1,20})\)|（([^）]{1,20})）)?\s*[:：]\s*([A-Za-z]{0,3}\d+)/;
+const LOCATOR = /\b((?:19|20)\d{2})\b[^;:\d]{0,14}(?:\d{1,2}(?:\s*[-–]\s*\d{1,2})?\s*)?;\s*(\d{1,4})\s*(?:\(([^)]{1,20})\)|（([^）]{1,20})）)?\s*[:：]\s*([A-Za-z]{0,3}\d+)/;
 const HEADING = /^#{1,6}\s*(?:\d+[.．]\s*)?(?:主な)?(?:参考文献|引用文献|参考・出典|出典|文献|References|Bibliography)/i;
 
 export function normalize(s: string): string {

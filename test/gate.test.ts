@@ -153,3 +153,8 @@ test('an agency as author and an MMWR series number pass', () => {
   const flu: PaperRecord = { id: 'x', title: 'Prevention and Control of Seasonal Influenza with Vaccines', authors: ['Grohskopf LA'], years: [2023], volume: '72', issue: '2', firstPage: '1' };
   assert.deepEqual(compare('Grohskopf LA, et al. Prevention and Control of Seasonal Influenza with Vaccines. MMWR Recomm Rep. 2023;72(No. RR-2):1-25.', flu), []);
 });
+
+test('a date with month and day before the volume is still a journal article', () => {
+  const [ref] = extractReferences('- Koşar ŞN, Koz M, Yiğit Z. Effects of Sodium Citrate Ingestion on Repeated Sprint Ability in Male Soccer Players. J Strength Cond Res. 2024 Jan 1;38(1):101-106.');
+  assert.equal(ref!.kind, 'article');
+});
