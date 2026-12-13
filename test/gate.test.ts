@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, extractReferences, unproven, verifyReference, type Lookup, type PaperRecord } from '../src/gate.ts';
+import { compare, extractReferences, readable, unproven, verifyReference, type Lookup, type PaperRecord } from '../src/gate.ts';
 
 const montelukast: PaperRecord = { id: 'pmid:15542792', pmid: '15542792', title: 'Montelukast reduces asthma exacerbations in 2- to 5-year-old children with intermittent asthma.', authors: ['Bisgaard H', 'Zielen S', 'Garcia-Garcia ML', 'Johnston SL'], years: [2005, 2004], volume: '171', issue: '4', firstPage: '315' };
 const hematuriaInAdults: PaperRecord = { id: 'pmid:34233097', pmid: '34233097', title: 'Hematuria in Adults.', authors: ['Ingelfinger JR'], years: [2021], volume: '385', issue: '2', firstPage: '153' };
@@ -78,4 +78,10 @@ test('the offline gate fails on any changed or new reference', () => {
 test('several references packed into one line are read one by one', () => {
   const refs = extractReferences('## 7. 参考文献📚 【1】Warburton DE, Nicol CW, Bredin SS. Health benefits of physical activity: the evidence. CMAJ. 2006;174(6):801-809.【2】World Health Organization. Guidelines on physical activity and sedentary behaviour. 2020.【3】Lopez-Otin C, et al. The hallmarks of aging. Cell. 2013;153(6):1194-1217.');
   assert.deepEqual(refs.map((r) => r.kind), ['article', 'other', 'article']);
+});
+
+test('references inside a JSON content pack are read', () => {
+  const pack = JSON.stringify({ id: 'q1', question: '2005;171(4):315', references: ['PubMed PMID 35978726 — Piotto L, et al. Ultrasound diagnosis of hypertrophic pyloric stenosis. 2022.'] });
+  const refs = extractReferences(readable('q1.json', pack));
+  assert.deepEqual(refs.map((r) => r.pmid), ['35978726']);
 });

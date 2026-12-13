@@ -272,6 +272,20 @@ export type Ledger = Record<string, LedgerEntry>;
 
 export interface GateFailure { file: string; ref: Reference }
 
+/** Content packs keep references in JSON arrays. Read those as a reference list. */
+export function readable(file: string, text: string): string {
+  if (!file.endsWith('.json')) return text;
+  const lines: string[] = [];
+  const walk = (v: unknown, inside: boolean): void => {
+    if (typeof v === 'string') inside && lines.push(`- ${v.replace(/\s+/g, ' ')}`);
+    else if (Array.isArray(v)) v.forEach((x) => walk(x, inside));
+    else if (inside && v && typeof v === 'object' && 'title' in v) lines.push(`- ${['title', 'url', 'doi', 'pmid'].map((k) => (v as Record<string, unknown>)[k]).filter(Boolean).map((x, i) => (i === 3 ? `PMID ${x}` : String(x))).join(' ').replace(/\s+/g, ' ')}`);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, inside || /^(?:references|citations|bibliography|sources)$/i.test(k));
+  };
+  walk(JSON.parse(text), false);
+  return `## References\n\n${lines.join('\n')}`;
+}
+
 /** Offline check: every reference needs an entry. This is what blocks a build. */
 export function unproven(files: Array<{ file: string; text: string }>, ledger: Ledger): GateFailure[] {
   return files.flatMap(({ file, text }) => extractReferences(text).filter((ref) => !ledger[ref.key]).map((ref) => ({ file, ref })));

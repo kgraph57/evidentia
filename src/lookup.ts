@@ -6,18 +6,19 @@ const plain = (s: string): string =>
   s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const yearsIn = (...dates: Array<string | undefined>): number[] => [...new Set(dates.flatMap((d) => d?.match(/\b(?:19|20)\d{2}\b/g) ?? []).map(Number))];
 
-/** One request at a time per host, with a pause NCBI asks for (3 per second). */
+/** Space out request starts. NCBI allows 3 per second without a key. */
 function paced(ms: number): <T>(fn: () => Promise<T>) => Promise<T> {
-  let tail: Promise<unknown> = Promise.resolve();
-  return (fn) => {
-    const run = tail.then(fn);
-    tail = run.catch(() => undefined).then(() => new Promise((r) => setTimeout(r, ms)));
-    return run;
+  let next = 0;
+  return async (fn) => {
+    const at = Math.max(Date.now(), next);
+    next = at + ms;
+    await new Promise((r) => setTimeout(r, at - Date.now()));
+    return fn();
   };
 }
 
 export function createLookup(fetchImpl: typeof fetch = fetch): Lookup {
-  const ncbi = paced(340);
+  const ncbi = paced(400);
   const crossref = paced(120);
   const doiOrg = paced(60);
   const memory = new Map<string, Promise<unknown>>();
@@ -28,11 +29,12 @@ export function createLookup(fetchImpl: typeof fetch = fetch): Lookup {
     if (known) return known;
     const job = (async () => {
       let last = '';
-      for (let attempt = 0; attempt < 4; attempt++) {
+      for (let attempt = 0; attempt < 6; attempt++) {
         try {
           const res = await pace(() => fetchImpl(url, { signal: AbortSignal.timeout(30_000), headers: { Accept: accept, 'User-Agent': 'evidentia/1.2 (https://github.com/kgraph57/evidentia)' } }));
           if (res.status === 404) return null;
-          if (res.ok) return JSON.parse(await res.text());
+          const body = res.ok ? JSON.parse(await res.text()) : null;
+          if (body && !/rate limit/i.test(body.error ?? '')) return body;
           last = String(res.status);
           if (res.status === 406 || res.status === 400) return undefined;
         } catch (err) {

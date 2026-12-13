@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync, globSync } from 'node:fs';
-import { extractReferences, unproven, verifyReference, type Ledger, type Reference, type Verdict } from './gate.ts';
+import { extractReferences, readable, unproven, verifyReference, type Ledger, type Reference, type Verdict } from './gate.ts';
 import { createLookup } from './lookup.ts';
 import { RegistryUnavailableError } from './registries.ts';
 
@@ -55,7 +55,7 @@ export async function runGate(argv: string[]): Promise<number> {
     process.stderr.write(`No files match: ${inputs.join(' ')}\n`);
     return 2;
   }
-  const files = names.map((file) => ({ file, text: readFileSync(file, 'utf8') }));
+  const files = names.map((file) => ({ file, text: readable(file, readFileSync(file, 'utf8')) }));
   const ledger = readLedger(path);
   const total = files.reduce((n, f) => n + extractReferences(f.text).length, 0);
   let failures: Array<{ file: string; ref: Reference; verdict?: Verdict }> = unproven(files, ledger);
@@ -85,7 +85,7 @@ export async function runGate(argv: string[]): Promise<number> {
         }
       }
     };
-    await Promise.all(Array.from({ length: 6 }, worker));
+    await Promise.all(Array.from({ length: 12 }, worker));
     writeLedger(path, ledger);
     failures = unproven(files, ledger).map((f) => ({ ...f, verdict: verdicts.get(f.ref.key) }));
   }
