@@ -7,6 +7,9 @@ const TIER_EMOJI: Record<TierInfo['label'], string> = {
   Hallucination: '❌',
 };
 
+const NOTHING_CHECKED =
+  'No citations found, so nothing was checked. Put the list under a "References" or "参考文献" heading, or cite a DOI or PMID.';
+
 function citationId(c: VerifiedCitation): string {
   if (c.doi) return `doi:${c.doi}`;
   if (c.pmid) return `pmid:${c.pmid}`;
@@ -27,6 +30,7 @@ export function renderMarkdown(report: VerifyReport): string {
   lines.push('');
   lines.push('## Summary');
   lines.push('');
+  if (totalCitations === 0) return [...lines, NOTHING_CHECKED, ''].join('\n');
   lines.push(`- **Citations checked:** ${totalCitations}`);
   lines.push(`- ✅ Verified: ${counts.Verified}`);
   lines.push(`- ⚠️ Bibliographic mismatch: ${counts['Bibliographic mismatch']}`);
@@ -76,6 +80,7 @@ export function renderMarkdown(report: VerifyReport): string {
 
 /** Compact one-line-per-citation output for terminals and CI logs. */
 export function renderText(report: VerifyReport): string {
+  if (report.totalCitations === 0) return `Evidentia: ${NOTHING_CHECKED}`;
   const lines: string[] = [];
   lines.push(`Evidentia: ${report.totalCitations} citations — ` +
     `${report.counts.Verified} verified, ` +

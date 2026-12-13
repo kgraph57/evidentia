@@ -50,3 +50,17 @@ test('text report is one summary line plus one line per citation', () => {
   assert.match(lines[2]!, /MIS/);
   assert.match(lines[3]!, /HAL/);
 });
+
+test('says nothing was checked instead of reporting a clean result when no citation was found', () => {
+  const empty: VerifyReport = {
+    generatedAt: report.generatedAt,
+    totalCitations: 0,
+    counts: { Verified: 0, 'Content review needed': 0, 'Bibliographic mismatch': 0, Hallucination: 0 },
+    fabricationRate: 0,
+    citations: [],
+  };
+  for (const output of [renderText(empty), renderMarkdown(empty)]) {
+    assert.match(output, /No citations found, so nothing was checked/);
+    assert.doesNotMatch(output, /0\.0%/);
+  }
+});
