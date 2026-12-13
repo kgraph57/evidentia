@@ -101,14 +101,16 @@ Evidentia は「機械が完璧にできる部分」と「判断を要する部�
 
 **まず主張台帳。** 照合の前に、検証できる主張とその引用を全部抜き出す。見出しも主張のうち。書式は [`templates/claim-ledger.md`](skills/medical-fact-check/templates/claim-ledger.md)。
 
-**名前の付いたループは4つ**（それぞれ打ち切り条件あり。詳細は [`skills/medical-fact-check/references/verification-workflow.md`](skills/medical-fact-check/references/verification-workflow.md)）:
+**名前の付いたループは4つ**（それぞれ打ち切り条件あり。詳細は [`skills/medical-fact-check/SKILL.md`](skills/medical-fact-check/SKILL.md)）:
 
-1. **エンジン** — `evidentia check`。届かなければ1回だけ再試行。それでもダメなら `unresolved`。推測のハルシネーションは付けない。存在についてのエンジン出力が正本。T4 を「たぶん実在」に書き換えない。
-2. **意味** — **Tier 1** の引用だけ、抄録を1回余分に取る。主張は主要アウトカム・対象集団・効果の向きと合うか。T3 や T4 をこのループで格上げしない。
+1. **エンジン** — `evidentia gate`。題名・著者の全員・雑誌・年・巻・ページをデータベースの記録と比べる。データベースが応答しなければ1回だけやり直す。それでもダメなら `unchecked`（未確認）。推測で捏造とは書かない。実在についてはゲートの結果が正本。`not-found`（T4）を「たぶん実在」に書き換えない。
+2. **意味** — 確認できた文献（T1）は抄録を開き、本文の文と原典の文を並べる。食い違いは `wrong-number`・`wrong-study`・`not-supported`・`overstated` のどれかに分ける。T3 や T4 をこのループで格上げしない。
 3. **敵対** — 5つのレンズと10行のチェックリスト。判定は **KILL / MAJOR / MINOR / PASS**。最大3パス。直したら採点からではなくエンジンから入り直す。
 4. **修正** — 著者が直したら、エンジン → 意味 → 敵対を再実行。上限3回。その後は止まって、残件を書く。
 
 **KILL または MAJOR は A では出せない。** **KILL**（実在として出した T4、または従うと害が出る助言）は総合 ≤ D。捏造なら **F**。それが故障ではなく、仕組みが動いているということ。
+
+サイト・連載・講座のように複数の文書がある場合は、文書どうしも突き合わせる。1本ずつでは合格する2本が、互いに矛盾していることがあるため。
 
 実例: [ビタミンD — 主張台帳 → エンジン → 意味 → KILL](examples/case-studies/vitamin-d-adversarial.md)。収録してある引用4件のデモを、スキルのパイプラインで歩いたもの。
 

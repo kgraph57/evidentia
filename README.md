@@ -110,14 +110,16 @@ The engine answers existence. The skill answers honesty. It does not start by sc
 
 **Claim ledger first.** Extract every testable claim and its attached citation *before* any lookup. Headlines count. See [`templates/claim-ledger.md`](skills/medical-fact-check/templates/claim-ledger.md).
 
-**Four named loops** (each has a stop condition — full rules in [`skills/medical-fact-check/references/verification-workflow.md`](skills/medical-fact-check/references/verification-workflow.md)):
+**Four named loops** (each has a stop condition — full rules in [`skills/medical-fact-check/SKILL.md`](skills/medical-fact-check/SKILL.md)):
 
-1. **Engine** — `evidentia check`. Retry once if unreachable; then mark `unresolved`, never a guessed Hallucination. Engine output is ground truth for existence. Never override T4 to "probably real."
-2. **Semantic** — one extra abstract lookup per **Tier 1** cite. Does the claim match primary outcome, population, direction of effect? Do **not** use this loop to upgrade a T3 or T4.
+1. **Engine** — `evidentia gate`. It compares title, all authors, journal, year, volume and pages with the registries. If a registry does not answer, run it once more; then mark the reference `unchecked`, never a guessed fabrication. The gate is ground truth for existence. Never call a `not-found` reference (T4) "probably real."
+2. **Semantic** — read the abstract for each verified reference (T1) and put the sentence beside the source. Each disagreement is `wrong-number`, `wrong-study`, `not-supported` or `overstated`. Do **not** use this loop to upgrade a T3 or T4.
 3. **Adversarial** — five lenses + a 10-line checklist. Verdict: **KILL / MAJOR / MINOR / PASS**. Max 3 passes. Re-enter from the engine, not from scoring.
 4. **Correction** — if the author revises, re-run engine → semantic → adversarial. Cap 3, then stop and report what is still open.
 
 **KILL or MAJOR cannot ship as A.** A **KILL** (any T4 presented as real, or advice that could cause harm if followed) forces overall score ≤ D — **F** if fabrication. That is the system working, not a failure of the tool.
+
+For a collection (a site, a series, a course), the skill also compares the documents with each other, because two articles can each pass alone and contradict each other.
 
 Worked example: [vitamin D — claim ledger → engine → semantic → KILL](examples/case-studies/vitamin-d-adversarial.md) on the committed four-citation demo.
 
