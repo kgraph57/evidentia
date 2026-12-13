@@ -140,3 +140,16 @@ test('an invented coauthor beside a committee is still caught', () => {
   const aap: PaperRecord = { id: 'x', title: 'Abusive head trauma in infants and children.', authors: ['Christian CW', 'Block R', 'Committee on Child Abuse and Neglect'], years: [2009], volume: '123', issue: '5', firstPage: '1409' };
   assert.deepEqual(compare('Christian CW, Tanaka K, Committee on Child Abuse and Neglect. Abusive head trauma in infants and children. Pediatrics. 2009;123(5):1409-1411.', aap), ['authors: Tanaka']);
 });
+
+test('a hyphen after a short number does not split a title', () => {
+  const refs = extractReferences('参考文献\n1. Roskam I, et al. Parental Burnout Around the Globe: a 42-Country Study. Affect Sci. 2021;2(1):58-79.');
+  assert.equal(refs.length, 1);
+  assert.match(refs[0]!.raw, /^Roskam/);
+});
+
+test('an agency as author and an MMWR series number pass', () => {
+  const mmwr: PaperRecord = { id: 'x', title: 'Measles Update - United States, January 1-April 17, 2025.', authors: ['Mathis AD', 'Raines K'], years: [2025], volume: '74', issue: '14', firstPage: '232' };
+  assert.deepEqual(compare('Centers for Disease Control and Prevention. Measles Update　United States, January 1–April 17, 2025. MMWR Morb Mortal Wkly Rep. 2025;74(14):232-238.', mmwr), []);
+  const flu: PaperRecord = { id: 'x', title: 'Prevention and Control of Seasonal Influenza with Vaccines', authors: ['Grohskopf LA'], years: [2023], volume: '72', issue: '2', firstPage: '1' };
+  assert.deepEqual(compare('Grohskopf LA, et al. Prevention and Control of Seasonal Influenza with Vaccines. MMWR Recomm Rep. 2023;72(No. RR-2):1-25.', flu), []);
+});

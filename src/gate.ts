@@ -63,7 +63,7 @@ function cleanDoi(s: string): string {
 /** Split one physical line that packs several references, as older posts do. */
 function pieces(line: string): string[] {
   return line
-    .split(/(?=【\d{1,3}】)|(?=\[\^\d{1,3}\]:)|(?=\s\[\d{1,3}\]\s)|(?<=[.。)\]\/\d])\s*[-・]\s*(?=[A-Z][a-z]+[\s,])|(?<=[^\s-])-\s(?=[\p{Lu}][\p{L}'’-]+[\s,]+[\p{L}])|(?=#{2,6}\s)/u)
+    .split(/(?=【\d{1,3}】)|(?=\[\^\d{1,3}\]:)|(?=\s\[\d{1,3}\]\s)|(?<=[.。)\]\/]|\d{4})\s*[-・]\s*(?=[A-Z][a-z]+[\s,])|(?<=[^\s-])-\s(?=[\p{Lu}][\p{L}'’-]+[\s,]+[\p{L}])|(?=#{2,6}\s)/u)
     .map((p) => p.trim())
     .filter(Boolean);
 }
@@ -184,7 +184,7 @@ function writesTitle(raw: string): boolean {
 }
 
 const CORPORATE = /\b(?:Committee|Subcommittee|Group|Society|Academy|Association|Collaborat\w+|Consortium|Initiative|Network|Organi[sz]ation|Council|Institute|College|Section|Centers?|Panel|Investigators|Foundation|Guidelines?|Report|Statement|Task|Force|Team|Board|Department|Ministry|Federation|League|Union|Nations|Agency)\b|\/|^[A-Z]{2,}(?:[\s-]|$)/;
-const CORPORATE_PHRASE = /(?:\p{Lu}[\p{L}-]*\s+)*\b(?:Committee|Subcommittee|Council|Section|Society|Academy|Association|Task Force|Working Group|Study Group|Collaborat\w+|Consortium)\b[^;.]*/gu;
+const CORPORATE_PHRASE = /(?:(?:\p{Lu}[\p{L}-]*|and|of|for|the)\s+)*\b(?:Centers? for|Committee|Subcommittee|Council|Section|Society|Academy|Association|Task Force|Working Group|Study Group|Collaborat\w+|Consortium)\b[^;.]*/gu;
 
 /** Surnames as written before the title, or after an explicit author label. */
 function writtenAuthors(raw: string, title: Span | null): { names: string[]; leading: boolean } {
@@ -241,7 +241,7 @@ export function compare(raw: string, rec: PaperRecord): string[] {
   const years = [...raw.replace(new RegExp(DOI.source, 'g'), ' ').matchAll(/(?<!\d)((?:19|20)\d{2})(?!\d)/g)].map((m) => Number(m[1]));
   if (locator) {
     const [, y, vol, issueA, issueB, page] = locator;
-    const issue = issueA ?? issueB;
+    const issue = (issueA ?? issueB)?.replace(/^No\.?\s*(?:RR-|SS-)?/i, '');
     if (rec.years.length && !rec.years.includes(Number(y))) problems.push(`year: ${y}`);
     const recVolume = rec.volume?.replace(/\s*(?:Suppl|Pt|Spec).*$/i, '');
     const cochrane = /^cd\d/i.test(page!) && vol === rec.issue;
