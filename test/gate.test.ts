@@ -1,0 +1,81 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { compare, extractReferences, unproven, verifyReference, type Lookup, type PaperRecord } from '../src/gate.ts';
+
+const montelukast: PaperRecord = { id: 'pmid:15542792', pmid: '15542792', title: 'Montelukast reduces asthma exacerbations in 2- to 5-year-old children with intermittent asthma.', authors: ['Bisgaard H', 'Zielen S', 'Garcia-Garcia ML', 'Johnston SL'], years: [2005, 2004], volume: '171', issue: '4', firstPage: '315' };
+const hematuriaInAdults: PaperRecord = { id: 'pmid:34233097', pmid: '34233097', title: 'Hematuria in Adults.', authors: ['Ingelfinger JR'], years: [2021], volume: '385', issue: '2', firstPage: '153' };
+const testicular: PaperRecord = { id: 'pmid:34916342', pmid: '34916342', title: 'Neonatal testicular torsion.', authors: ['Kylat RI', 'Ahmed MN'], years: [2022], volume: '19', issue: '1', firstPage: '1' };
+const febrile: PaperRecord = { id: 'pmid:30776077', title: 'A Clinical Prediction Rule to Identify Febrile Infants 60 Days and Younger at Low Risk for Serious Bacterial Infections.', authors: ['Kuppermann N', 'Dayan PS', 'Levine DA', 'Mahajan P'], years: [2019], volume: '173', issue: '4', firstPage: '342' };
+const estrogen: PaperRecord = { id: 'pmid:10954759', doi: '10.1056/nejm200008243430801', title: 'Effects of estrogen replacement on the progression of coronary-artery atherosclerosis.', authors: ['Herrington DM'], years: [2000], volume: '343', issue: '8', firstPage: '522' };
+const dayCare: PaperRecord = { id: 'pmid:10954761', doi: '10.1056/nejm200008243430803', title: 'Siblings, day-care attendance, and the risk of asthma and wheezing during childhood.', authors: ['Ball TM', 'Castro-Rodriguez JA'], years: [2000], volume: '343', issue: '8', firstPage: '538' };
+
+const lookup = (...records: PaperRecord[]): Lookup => ({
+  byPmid: async (p) => records.find((r) => r.pmid === p) ?? null,
+  byDoi: async (d) => records.find((r) => r.doi === d) ?? null,
+  search: async () => records,
+});
+const verify = async (line: string, ...records: PaperRecord[]) => verifyReference(extractReferences(line)[0]!, lookup(...records));
+
+test('a correct reference is verified', async () => {
+  const v = await verify('1. Bisgaard H, Zielen S, Garcia-Garcia ML, et al. Montelukast reduces asthma exacerbations in 2- to 5-year-old children with intermittent asthma. Am J Respir Crit Care Med. 2005;171(4):315-322.（解説）', montelukast);
+  assert.deepEqual(v, { status: 'verified', id: 'pmid:15542792' });
+});
+
+test('invented co-authors behind a real first author are caught', async () => {
+  const v = await verify('Bisgaard H, Skadhauge LR, Bønnelykke K, Seguret-Mace S. Montelukast reduces asthma exacerbations in 2- to 5-year-old children with intermittent asthma. Am J Respir Crit Care Med. 2005;171(4):315-322.', montelukast);
+  assert.equal(v.status, 'mismatch');
+  assert.match((v as { problems: string[] }).problems.join(), /Skadhauge, Bønnelykke, Seguret-Mace/);
+});
+
+test('co-authors in the wrong order are caught', async () => {
+  const v = await verify('Kuppermann N, Mahajan P, Dayan PS, et al. A clinical prediction rule to identify febrile infants 60 days and younger at low risk for serious bacterial infections. JAMA Pediatr. 2019;173(4):342-351.', febrile);
+  assert.equal(v.status, 'mismatch');
+});
+
+test('a common title by someone else does not pass', async () => {
+  const v = await verify('Srinivasan A, Freund Y, Engel T. Neonatal testicular torsion. NeoReviews. 2020;21(7):e445-e451.', testicular);
+  assert.notEqual(v.status, 'verified');
+});
+
+test('a title with one changed word does not pass', async () => {
+  const v = await verify('Ingelfinger JR, et al. Hematuria in children. N Engl J Med. 2021;385(25):2368-2375.', hematuriaInAdults);
+  assert.notEqual(v.status, 'verified');
+});
+
+test('a registered DOI that opens another paper is caught', async () => {
+  const v = await verify('Ball TM, et al. Siblings, day-care attendance, and the risk of asthma and wheezing during childhood. N Engl J Med. 2000;343(8):538-543. doi:10.1056/NEJM200008243430801', estrogen, dayCare);
+  assert.equal(v.status, 'mismatch');
+  assert.match((v as { correct: string }).correct, /243430803/);
+});
+
+test('an unregistered DOI never passes, even beside a real paper', async () => {
+  const v = await verify('Ball TM, et al. Siblings, day-care attendance, and the risk of asthma and wheezing during childhood. N Engl J Med. 2000;343(8):538-543. doi:10.1056/nejm999', dayCare);
+  assert.equal(v.status, 'mismatch');
+});
+
+test('a retracted paper is blocked', async () => {
+  const v = await verify('Ball TM, et al. Siblings, day-care attendance, and the risk of asthma and wheezing during childhood. N Engl J Med. 2000;343(8):538-543.', { ...dayCare, retracted: true });
+  assert.equal(v.status, 'retracted');
+});
+
+test('supplement volumes match however they are written', () => {
+  assert.deepEqual(compare('Rawlings AV, Harding CR. Moisturization and skin barrier function. Dermatol Ther. 2004;17(Suppl 1):43-48.', { id: 'x', title: 'Moisturization and skin barrier function.', authors: ['Rawlings AV', 'Harding CR'], years: [2004], volume: '17 Suppl 1', firstPage: '43' }), []);
+});
+
+test('a guideline in the reference list waits for a person', async () => {
+  const v = await verify('## 参考文献\n\n1. 日本小児科学会. 日本小児科学会が推奨する予防接種スケジュール. 2026.');
+  assert.equal(v.status, 'needs-person');
+});
+
+test('the offline gate fails on any changed or new reference', () => {
+  const text = '## 参考文献\n\n1. Bisgaard H, et al. Montelukast reduces asthma exacerbations. Am J Respir Crit Care Med. 2005;171(4):315-322.';
+  const key = extractReferences(text)[0]!.key;
+  const ledger = { [key]: { status: 'verified' as const, source: 'pmid:15542792', date: '2026-12-13' } };
+  assert.equal(unproven([{ file: 'a.md', text }], ledger).length, 0);
+  assert.equal(unproven([{ file: 'a.md', text: text.replace('2005', '2006') }], ledger).length, 1);
+});
+
+test('several references packed into one line are read one by one', () => {
+  const refs = extractReferences('## 7. 参考文献📚 【1】Warburton DE, Nicol CW, Bredin SS. Health benefits of physical activity: the evidence. CMAJ. 2006;174(6):801-809.【2】World Health Organization. Guidelines on physical activity and sedentary behaviour. 2020.【3】Lopez-Otin C, et al. The hallmarks of aging. Cell. 2013;153(6):1194-1217.');
+  assert.deepEqual(refs.map((r) => r.kind), ['article', 'other', 'article']);
+});
