@@ -96,3 +96,29 @@ test('author, volume and page without a title are enough when they all match', a
   const v = await verify('Ball TM, et al. N Engl J Med. 2000;343(8):538-543. doi:10.1056/NEJM200008243430803', dayCare);
   assert.equal(v.status, 'verified');
 });
+
+test('a committee as author is not taken for an invented person', () => {
+  const rec: PaperRecord = { id: 'x', title: 'Febrile seizures: clinical practice guideline for the long-term management of the child with simple febrile seizures.', authors: ['Steering Committee on Quality Improvement and Management, Subcommittee on Febrile Seizures American Academy of Pediatrics'], years: [2008], volume: '121', issue: '6', firstPage: '1281' };
+  assert.deepEqual(compare('Steering Committee on Quality Improvement and Management, Subcommittee on Febrile Seizures. Febrile seizures: clinical practice guideline for the long-term management of the child with simple febrile seizures. Pediatrics. 2008;121(6):1281-1286.', rec), []);
+});
+
+test('a long title written up to a natural stop passes, a title with other words after it does not', () => {
+  const rec: PaperRecord = { id: 'x', title: 'Human parvovirus B19: a review of clinical and epidemiological aspects in Brazil.', authors: ['Garcia RCNC', 'Leon LAA'], years: [2021], volume: '16', issue: '1', firstPage: '37' };
+  assert.deepEqual(compare('Garcia RCNC, Leon LAA. Human parvovirus B19: a review of clinical and epidemiological aspects. Future Microbiol. 2021;16(1):37-50.', rec), []);
+  assert.deepEqual(compare('Garcia RCNC, Leon LAA. Human parvovirus B19: a review of clinical and epidemiological aspects in Japanese children. Future Microbiol. 2021;16(1):37-50.', rec), ['title']);
+});
+
+test('a Japanese article outside the registries waits for a person', async () => {
+  const v = await verify('1. 村上睦美. 学校検尿の歴史と成果. 日本小児腎臓病学会雑誌. 2003; 16(1): 1-7.');
+  assert.equal(v.status, 'needs-person');
+});
+
+test('references joined with hyphens in one line are split', () => {
+  const refs = extractReferences('## 8. 関連論文🔍- Personalized nutrition by prediction of glycemic responses. Cell (2015) https://pubmed.ncbi.nlm.nih.gov/26590418/- Effects of a personalized nutrition program on cardiometabolic health. Nature Medicine (2024) https://pubmed.ncbi.nlm.nih.gov/38714898/');
+  assert.deepEqual(refs.map((r) => r.pmid), ['26590418', '38714898']);
+});
+
+test('British spelling and hyphens do not count as a different title', () => {
+  const rec: PaperRecord = { id: 'x', title: 'Repeated testing improves long-term retention relative to repeated study: a randomised controlled trial.', authors: ['Larsen DP'], years: [2009], volume: '43', firstPage: '1174' };
+  assert.deepEqual(compare('Larsen DP, et al. Repeated testing improves long term retention relative to repeated study: a randomized controlled trial. Med Educ. 2009;43(12):1174-1181.', rec), []);
+});

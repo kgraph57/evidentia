@@ -54,7 +54,7 @@ export function normalize(s: string): string {
 const squash = (s: string): string => normalize(s).replace(/ /g, '');
 
 function cleanDoi(s: string): string {
-  let d = s.replace(/[.,;:）」』】]+$/, '').toLowerCase();
+  let d = s.replace(/[.,;:）」』】-]+$/, '').toLowerCase();
   while (d.endsWith(')') && (d.match(/\(/g) ?? []).length < (d.match(/\)/g) ?? []).length) d = d.slice(0, -1).replace(/[.,;:]+$/, '');
   return d;
 }
@@ -62,7 +62,7 @@ function cleanDoi(s: string): string {
 /** Split one physical line that packs several references, as older posts do. */
 function pieces(line: string): string[] {
   return line
-    .split(/(?=【\d{1,3}】)|(?=\s\[\d{1,3}\]\s)|(?<=[.。)\d])\s*-\s(?=[A-Z][a-z]+,?\s[A-Z])|(?=#{2,6}\s)/)
+    .split(/(?=【\d{1,3}】)|(?=\[\^\d{1,3}\]:)|(?=\s\[\d{1,3}\]\s)|(?<=[.。)\]\/\d])\s*[-・]\s*(?=[A-Z][a-z]+[\s,])|(?<=[^\s-])-\s(?=[\p{Lu}][\p{L}'’-]+[\s,]+[\p{L}])|(?=#{2,6}\s)/u)
     .map((p) => p.trim())
     .filter(Boolean);
 }
@@ -109,12 +109,16 @@ function windowAround(s: string, needle: string): string {
   return s.slice(Math.max(0, at - 450), at + needle.length + 350);
 }
 
-interface Span { start: number; end: number; coverage: number }
+interface Span { start: number; end: number; coverage: number; missing: string[] }
+
+const SMALL = new Set(['a', 'an', 'the', 'of', 'and', 'or', 'in', 'on', 'for', 'to', 'with', 'by', 'from', 'at', 'as', 'is', 'are', 'vs', 'versus']);
+/** British and American spelling, and plurals, are the same word. */
+const spelling = (w: string): string => w.replace(/ise(d|s|r)?$|yse(d|s)?$/, (m) => m.replace('s', 'z')).replace(/isation/, 'ization').replace(/ising$/, 'izing').replace(/aem/g, 'em').replace(/aed/g, 'ed').replace(/oed/g, 'ed').replace(/our(s|al)?$/, 'or$1').replace(/(?<=[a-z]{3})s$/, '');
 
 /** Find where a record's title sits inside the written reference. */
 function locateTitle(raw: string, title: string): Span | null {
-  const words = [...raw.matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu)].map((m) => ({ w: squash(m[0]), at: m.index, end: m.index + m[0].length })).filter((x) => x.w);
-  const t = normalize(title).split(' ').filter(Boolean);
+  const words = [...raw.matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu)].map((m) => ({ w: spelling(squash(m[0])), at: m.index, end: m.index + m[0].length })).filter((x) => x.w);
+  const t = normalize(title).split(' ').filter(Boolean).map(spelling);
   if (!t.length) return null;
   let best: Span | null = null;
   for (let s = 0; s < words.length; s++) {
@@ -122,20 +126,21 @@ function locateTitle(raw: string, title: string): Span | null {
     let i = s;
     let hit = 0;
     let last = s;
+    const missing: string[] = [];
     for (let k = 0; k < t.length && i < words.length; k++) {
       let j = i;
       while (j < words.length && j < i + 4 && words[j]!.w !== t[k]) j++;
-      if (j < words.length && words[j]!.w === t[k]) { hit++; last = j; i = j + 1; }
+      if (j < words.length && words[j]!.w === t[k]) { hit++; last = j; i = j + 1; } else missing.push(t[k]!);
     }
     const coverage = hit / Math.max(t.length, last - s + 1);
-    if (!best || coverage > best.coverage) best = { start: words[s]!.at, end: words[last]!.end, coverage };
+    if (!best || coverage > best.coverage) best = { start: words[s]!.at, end: words[last]!.end, coverage, missing };
   }
   return best;
 }
 
 function titleMatches(raw: string, title: string): Span | null {
   const full = locateTitle(raw, title);
-  if (full && full.coverage >= (normalize(title).split(' ').length < 8 ? 0.99 : 0.9)) return full;
+  if (full && full.coverage >= 0.8 && full.missing.every((w) => SMALL.has(w)) && inserted(raw, full, title)) return full;
   const main = title.split(/[:：?？.]\s/)[0]!;
   if (main !== title && normalize(main).split(' ').length >= 4) {
     const short = locateTitle(raw, main);
@@ -144,6 +149,22 @@ function titleMatches(raw: string, title: string): Span | null {
       const rest = title.slice(main.length);
       if (!after || normalize(rest).startsWith(normalize(after).split(' ').slice(0, 3).join(' '))) return short;
     }
+  }
+  return openingOf(raw, title);
+}
+
+/** No content word was added inside the title. */
+function inserted(raw: string, span: Span, title: string): boolean {
+  const own = new Set(normalize(title).split(' ').map(spelling));
+  return normalize(raw.slice(span.start, span.end)).split(' ').map(spelling).every((w) => own.has(w) || SMALL.has(w) || [...own].some((o) => o.includes(w) || w.includes(o)));
+}
+
+/** A long title written only up to a natural stop. At least six words, exact, and nothing invented after them. */
+function openingOf(raw: string, title: string): Span | null {
+  const t = normalize(title).split(' ');
+  for (let n = t.length - 1; n >= Math.max(6, Math.ceil(t.length * 0.4)); n--) {
+    const part = locateTitle(raw, t.slice(0, n).join(' '));
+    if (part && part.coverage >= 0.99) return /^\s*(?:[.．。,、:：;?!…)"”」』*_〔[（(]|$|[-—]\s)/.test(raw.slice(part.end)) ? part : null;
   }
   return null;
 }
@@ -161,6 +182,8 @@ function writesTitle(raw: string): boolean {
     });
 }
 
+const CORPORATE = /\b(?:Committee|Subcommittee|Group|Society|Academy|Association|Collaborat\w+|Consortium|Initiative|Network|Organi[sz]ation|Council|Institute|College|Section|Centers?|Panel|Investigators|Foundation|Guidelines?|Report|Statement|Task|Force|Team|Board|Department|Ministry|Federation|League|Union|Nations|Agency)\b|\/|^[A-Z]{2,}(?:\s|$)/;
+
 /** Surnames as written before the title, or after an explicit author label. */
 function writtenAuthors(raw: string, title: Span | null): { names: string[]; leading: boolean } {
   const label = raw.match(/(?:著者|Authors?)[名]?\s*[:：]\s*([^•\n。]{3,300}?)(?=(?:•|\n|。|所属|掲載|雑誌|出版|DOI|$))/i)?.[1];
@@ -171,7 +194,7 @@ function writtenAuthors(raw: string, title: Span | null): { names: string[]; lea
     .replace(/PubMed|PMID[:：]?\s*\d+|—/gi, ' ')
     .split(/,|;|&|、|\band\b/)
     .map((p) => p.replace(/\bet\s+al\b\.?|ほか|他$|\([^)]*\)/gi, ' ').split(/\s+/).filter((w) => w && !/^(?:[A-Z]{1,4}|[A-Z](?:[.-][A-Z])*\.?|(?:[A-Z]\.)+|Jr\.?|Sr\.?|II+|\d+\w*)[.]?$/.test(w)).join(' ').replace(/[.:]+$/, '').trim())
-    .filter((p) => /^\p{Lu}|^(?:de|van|von|der|den|la|le|el|al|di|da|dos|ten|te)\s/iu.test(p) && p.length > 1);
+    .filter((p) => /^\p{Lu}|^(?:de|van|von|der|den|la|le|el|al|di|da|dos|ten|te)\s/iu.test(p) && p.length > 1 && p.split(/\s+/).length < 5 && !CORPORATE.test(p));
   return { names, leading: true };
 }
 
@@ -197,16 +220,19 @@ export function compare(raw: string, rec: PaperRecord): string[] {
   const title = titleMatches(raw, rec.title);
   const { names } = writtenAuthors(raw, title);
   const locator = raw.match(LOCATOR);
+  const people = rec.authors.filter((a) => !CORPORATE.test(a));
   if (!title) {
-    const named = names.some((n) => rec.authors.some((x) => sameSurname(n, x))) || rec.authors.slice(0, 1).some((x) => surname(x).length > 3 && normalize(raw).split(' ').includes(surname(x)));
+    const lead = people[0] ? surname(people[0]) : '';
+    const cited = [...raw.matchAll(/(\p{Lu}[\p{L}'’-]+)(?:\s+[A-Z]{1,3})?\s*(?:et al|ら|ほか|&|and\b|,)/gu)].some((m) => squash(m[1]!) === lead);
+    const named = cited || names.some((n) => people.some((x) => sameSurname(n, x))) || (lead.length > 3 && normalize(raw).split(' ').includes(lead));
     if (writesTitle(raw)) problems.push('title');
     else if (!named) problems.push('no title or author written');
   }
-  if (title && names.length && rec.authors.length) {
-    const unknown = names.filter((n) => !rec.authors.some((a) => sameSurname(n, a)));
+  if (title && names.length && people.length) {
+    const unknown = names.filter((n) => !people.some((a) => sameSurname(n, a)));
     if (unknown.length) problems.push(`authors: ${unknown.join(', ')}`);
-    else if (!sameSurname(names[0]!, rec.authors[0]!)) problems.push(`first author: ${names[0]}`);
-    else if (names.some((n, i) => rec.authors[i] && !sameSurname(n, rec.authors[i]!))) problems.push(`author order: ${names.join(', ')}`);
+    else if (!sameSurname(names[0]!, people[0]!)) problems.push(`first author: ${names[0]}`);
+    else if (names.some((n, i) => people[i] && !sameSurname(n, people[i]!))) problems.push(`author order: ${names.join(', ')}`);
   }
   const years = [...raw.replace(new RegExp(DOI.source, 'g'), ' ').matchAll(/(?<!\d)((?:19|20)\d{2})(?!\d)/g)].map((m) => Number(m[1]));
   if (locator) {
@@ -266,9 +292,13 @@ export async function verifyReference(ref: Reference, lookup: Lookup): Promise<V
     .map((r) => ({ r, d: compare(ref.raw, r), t: titleMatches(ref.raw, r.title) }))
     .filter((x) => x.t)
     .sort((a, b) => a.d.length - b.d.length)[0];
+  const opened = [byPmid, byDoi].find((x) => x && !compare(ref.raw, x).some((d) => /^(?:authors|first author|volume|page|year|no title)/.test(d)) && normalize(ref.raw).split(' ').includes(surname(x.authors[0] ?? '-')));
+  if (!near && opened) return { status: 'mismatch', problems: [...problems, ...compare(ref.raw, opened)], correct: formatRecord(opened), id: opened.id };
   const sameFirstAuthor = near && !near.d.some((d) => d.startsWith('first author')) && (near.d.length < 2 || !near.d.some((d) => d.startsWith('authors')));
   if (near && (sameFirstAuthor || near.d.length <= 2)) return { status: 'mismatch', problems: [...problems, ...near.d], correct: formatRecord(near.r), id: near.r.id };
   if ((byPmid ?? byDoi) && !problems.length && !writesTitle(ref.raw)) return { status: 'needs-person', problems: [`only an identifier is written. It opens: ${(byPmid ?? byDoi)!.title}`] };
+  const japanese = ref.raw.match(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu)?.length ?? 0;
+  if (!ref.doi && !ref.pmid && japanese > ref.raw.length * 0.3 && !writesTitle(ref.raw)) return { status: 'needs-person', problems: ['Japanese literature is often outside PubMed and CrossRef, so a person must open the source'] };
   if (byPmid ?? byDoi) problems.push(`the identifier opens a different paper: ${(byPmid ?? byDoi)!.title}`);
   return { status: 'not-found', problems: problems.length ? problems : ['no paper with this author and title'] };
 }
