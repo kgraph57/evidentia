@@ -37,27 +37,26 @@ Comprehensive checklist for critical appraisal of medical information. Evaluate 
 - Are identifiers (DOI, PMID, URL) accurate?
 - Is citation formatting correct (author names, year, journal)?
 
-### AI Hallucination Detection
+### How to check
 
-AI-generated content (ChatGPT, Claude, Gemini, etc.) frequently contains plausible but fabricated citations. Apply these additional checks:
+Existence and bibliographic accuracy come from the reference gate (SKILL.md step 4), never from memory. Accuracy of use comes from the claim comparison (SKILL.md step 5). Report each reference with one result from each list.
 
-- **DOI cross-verification**: Does the DOI resolve to the claimed paper (matching title, authors, journal)?
-- **Author verification**: Does the author exist and publish in this field?
-- **Bibliographic consistency**: Do the journal name, volume, and page numbers match a real publication?
-- **Fabrication patterns**: Is the author-title-journal combination "plausible but non-existent"?
+| Gate result | Meaning |
+|-------------|---------|
+| **verified** | The registry record matches title, authors, journal, year, volume and pages |
+| **mismatch** | The paper exists but a field is wrong |
+| **not-found** | No registry holds it, confirmed by your own title search and DOI lookup |
+| **retracted** | The paper was retracted |
+| **unchecked** | The registry did not answer, or the gate did not run |
 
-### Citation Classification (4 Tiers)
-
-Classify each citation verification result. Run the engine first — see `references/verification-workflow.md` for the engine loop (retry once if unreachable; mark `unresolved`, not Hallucination, if it stays down; never override a returned Tier 4).
-
-| Tier | Classification | Description |
-|------|---------------|-------------|
-| 1 | **Verified** | Paper exists and content matches the citation |
-| 2 | **Content review needed** | Covers both semantic misuse (real paper, wrong or cherry-picked claim) AND unindexed sources the engine cannot resolve in registries (ISBN, guidelines, title-only). Never treat those as Hallucination. |
-| 3 | **Bibliographic mismatch** | Paper exists but DOI, author, or journal info is incorrect |
-| 4 | **Hallucination** | DOI points to an unrelated paper, or the paper does not exist at all |
-
-**Critical rule**: Do NOT stop at "could not verify." If a DOI is provided, always check whether the DOI resolves to the correct paper. Actively distinguish between "unverifiable" and "provably fabricated."
+| Claim check | Meaning |
+|-------------|---------|
+| **supports** | The source says what the sentence says |
+| **wrong-number** | A number differs from the source |
+| **wrong-study** | The journal, year, country or study type differs |
+| **not-supported** | The source is about something else, or says the opposite |
+| **overstated** | The sentence claims more than the study design or population allows |
+| **uncertain** | The abstract is silent and the full text is closed |
 
 ### Rating Criteria
 - **Excellent**: All citations verified, accurately represented, proper formatting
