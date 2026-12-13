@@ -148,6 +148,19 @@ function titleMatches(raw: string, title: string): Span | null {
   return null;
 }
 
+/** Whether the text names a paper at all. Prose and tables often give only an identifier. */
+function writesTitle(raw: string): boolean {
+  return raw
+    .replace(/https?:\S+/g, ' ')
+    .replace(new RegExp(DOI.source, 'g'), ' ')
+    .split(/[.?!:;|"“”「」『』（）()*_`]|[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}、。]+/u)
+    .some((part) => {
+      const words = part.trim().split(/\s+/).filter((w) => /[A-Za-z]/.test(w));
+      const initials = words.filter((w) => /^[A-Z]{1,3},?$/.test(w)).length;
+      return initials < 2 && words.length >= 5 && words.filter((w) => /^[a-z]/.test(w)).length >= 2;
+    });
+}
+
 /** Surnames as written before the title, or after an explicit author label. */
 function writtenAuthors(raw: string, title: Span | null): { names: string[]; leading: boolean } {
   const label = raw.match(/(?:著者|Authors?)[名]?\s*[:：]\s*([^•\n。]{3,300}?)(?=(?:•|\n|。|所属|掲載|雑誌|出版|DOI|$))/i)?.[1];
@@ -184,10 +197,10 @@ export function compare(raw: string, rec: PaperRecord): string[] {
   const title = titleMatches(raw, rec.title);
   const { names } = writtenAuthors(raw, title);
   const locator = raw.match(LOCATOR);
-  const prose = !title && !locator;
   if (!title) {
-    const named = names.some((n) => rec.authors.some((a) => sameSurname(n, a))) || rec.authors.slice(0, 1).some((a) => surname(a).length > 3 && normalize(raw).split(' ').includes(surname(a)));
-    if (!(prose && named)) problems.push('title');
+    const named = names.some((n) => rec.authors.some((x) => sameSurname(n, x))) || rec.authors.slice(0, 1).some((x) => surname(x).length > 3 && normalize(raw).split(' ').includes(surname(x)));
+    if (writesTitle(raw)) problems.push('title');
+    else if (!named) problems.push('no title or author written');
   }
   if (title && names.length && rec.authors.length) {
     const unknown = names.filter((n) => !rec.authors.some((a) => sameSurname(n, a)));
@@ -255,6 +268,7 @@ export async function verifyReference(ref: Reference, lookup: Lookup): Promise<V
     .sort((a, b) => a.d.length - b.d.length)[0];
   const sameFirstAuthor = near && !near.d.some((d) => d.startsWith('first author')) && (near.d.length < 2 || !near.d.some((d) => d.startsWith('authors')));
   if (near && (sameFirstAuthor || near.d.length <= 2)) return { status: 'mismatch', problems: [...problems, ...near.d], correct: formatRecord(near.r), id: near.r.id };
+  if ((byPmid ?? byDoi) && !problems.length && !writesTitle(ref.raw)) return { status: 'needs-person', problems: [`only an identifier is written. It opens: ${(byPmid ?? byDoi)!.title}`] };
   if (byPmid ?? byDoi) problems.push(`the identifier opens a different paper: ${(byPmid ?? byDoi)!.title}`);
   return { status: 'not-found', problems: problems.length ? problems : ['no paper with this author and title'] };
 }

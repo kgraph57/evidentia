@@ -85,3 +85,14 @@ test('references inside a JSON content pack are read', () => {
   const refs = extractReferences(readable('q1.json', pack));
   assert.deepEqual(refs.map((r) => r.pmid), ['35978726']);
 });
+
+test('a bare identifier in prose waits for a person and shows what it opens', async () => {
+  const v = await verify('| 16 | 中間期がん 1.55 対 1.76 | Lancet 2000 https://doi.org/10.1056/NEJM200008243430803 |', dayCare);
+  assert.equal(v.status, 'needs-person');
+  assert.match((v as { problems: string[] }).problems[0]!, /day-care/);
+});
+
+test('author, volume and page without a title are enough when they all match', async () => {
+  const v = await verify('Ball TM, et al. N Engl J Med. 2000;343(8):538-543. doi:10.1056/NEJM200008243430803', dayCare);
+  assert.equal(v.status, 'verified');
+});

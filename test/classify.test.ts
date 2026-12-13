@@ -279,3 +279,10 @@ test('cachePath reuses a successful registry response across verifier calls', as
     await rm(tempDir, { recursive: true, force: true });
   }
 });
+
+test('an unregistered DOI is still caught when OpenAlex is out of budget', async () => {
+  const fetchImpl = (async (url: string | URL) =>
+    new Response('{}', { status: String(url).includes('openalex.org') ? 429 : 404 })) as typeof fetch;
+  const r = await verifyCitation(baseCitation({ doi: '10.1136/bjsports-2020-103417', claimedTitle: 'Should swimmers wait 30 minutes after eating before swimming' }), { fetchImpl, retries: 0 });
+  assert.equal(r.tier.tier, 4);
+});

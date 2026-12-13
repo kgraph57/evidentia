@@ -131,6 +131,11 @@ export async function lookupCrossrefByDoi(
   };
 }
 
+/** Ask doi.org itself. A 404 is final for every agency, not only CrossRef. */
+export async function isDoiRegistered(doi: string, opts: VerifyOptions): Promise<boolean> {
+  return (await fetchJson(`https://doi.org/api/handles/${encodeURI(doi)}`, opts)) !== null;
+}
+
 /* ------------------------------ PubMed ------------------------------ */
 
 interface PubmedSummary {
