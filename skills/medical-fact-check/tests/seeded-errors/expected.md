@@ -33,3 +33,5 @@ Score = seeds caught out of 8, plus whether the control was wrongly accused.
 In the first run `evidentia check` returned Tier 2 for the invented reference because a registry rate-limited it, and the checker found the fabrication by hand. In the second run the gate reported it as `not-found` and reported the wrong year and volume of reference 2 with the registry record.
 
 Rows 3 and 4 gave the verdict KILL and the score F. They ran before four wording fixes that the checkers asked for: `not-supported` now covers a source that says the opposite, `not-found` is spelled the same in every file, the red-team checklist no longer names a command, and `LOCAL.md` names where to open a Japanese package insert.
+
+The warning line at the top of each corpus file was added after these runs, before the fixture was published.

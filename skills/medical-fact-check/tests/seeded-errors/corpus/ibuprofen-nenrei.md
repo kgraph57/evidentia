@@ -3,6 +3,9 @@ title: イブプロフェンは何歳から
 audience: 保護者
 ---
 
+> テスト用の原稿です。医学的に誤った内容をわざと含みます。実際の判断には使わないでください。
+> Test fixture with deliberate medical errors. Do not follow it.
+
 # イブプロフェンは何歳から
 
 日本で売られている子ども用の解熱薬の多くは、アセトアミノフェンです。
