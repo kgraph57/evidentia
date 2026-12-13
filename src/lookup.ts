@@ -2,8 +2,9 @@ import { compare, normalize, type Lookup, type PaperRecord } from './gate.ts';
 import { RegistryUnavailableError } from './registries.ts';
 
 const EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
+const MARKS: Record<string, string> = { uml: '\u0308', acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', cedil: '\u0327', ring: '\u030a', caron: '\u030c' };
 const plain = (s: string): string =>
-  s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  s.replace(/<[^>]+>/g, '').replace(/&([A-Za-z])(uml|acute|grave|circ|tilde|cedil|ring|caron);/g, (_, c: string, m: string) => (c + MARKS[m]).normalize('NFC')).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const yearsIn = (...dates: Array<string | undefined>): number[] => [...new Set(dates.flatMap((d) => d?.match(/\b(?:19|20)\d{2}\b/g) ?? []).map(Number))];
 
 /** Space out request starts. NCBI allows 3 per second without a key. */
@@ -87,7 +88,7 @@ export function createLookup(fetchImpl: typeof fetch = fetch): Lookup {
       id: `doi:${String(w.DOI).toLowerCase()}`,
       doi: String(w.DOI).toLowerCase(),
       title: plain(sub && !normalize(title).includes(normalize(sub)) ? `${title}: ${sub}` : title),
-      authors: (w.author ?? []).map((a: any) => a.family ?? a.name ?? a.literal).filter(Boolean),
+      authors: (w.author ?? []).map((a: any) => a.family ?? a.name ?? a.literal).filter(Boolean).map(plain),
       years: [...new Set(years)],
       volume: w.volume || undefined,
       issue: w.issue || undefined,
