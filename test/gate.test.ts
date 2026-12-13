@@ -205,5 +205,6 @@ test('a source or a quotation written as an MDX card is a reference, and changin
   assert.equal(r?.raw, 'データの取り扱い. Docs. https://example.org/data');
   const [paper] = extractReferences('<ResourceCard type="paper" authors="Roe J, et al." title="A trial of one thing in many people" source="BMJ" year="2024" url="https://doi.org/10.1136/bmj.1" />');
   assert.equal(paper?.kind, 'article');
+  assert.equal(extractReferences('<ResourceCard title="次のレッスンへ進むカードです" url="/learn/next-lesson" />').length, 0);
   assert.equal(extractReferences('```mdx\n<ResourceCard title="見本のカードの書き方です" url="https://example.org/x" />\n```').length, 0);
 });

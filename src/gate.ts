@@ -99,6 +99,7 @@ const CARD_MARK = '\u0001';
 function cardsAsLines(text: string): string {
   return text.replace(CARD, (card) => {
     const attr = (name: string): string => (card.match(new RegExp(`\\b${name}=(?:"([^"]*)"|'([^']*)'|\\{["'\`]([^}]*)["'\`]\\})`)) ?? []).slice(1).find(Boolean)?.replace(/\s+/g, ' ').trim() ?? '';
+    if (/^[/#]/.test(attr('url'))) return '';
     const quote = attr('quote');
     const parts = quote ? [`"${quote}"`, attr('author'), attr('source'), attr('date')] : [attr('authors'), attr('title'), attr('source'), attr('year')];
     const line = [...parts.filter(Boolean).map((p) => p.replace(/[.。]$/, '')), attr('url')].filter(Boolean).join('. ');
