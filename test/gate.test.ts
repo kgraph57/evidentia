@@ -190,3 +190,20 @@ test('an invented paper without volume or page is still an article', () => {
   assert.equal(kind('Kaufman J. The First 20 Hours: How to Learn Anything… Fast! Penguin; 2013.'), 'other');
   assert.equal(kind('World Health Organization. Measles Fact Sheet. WHO; 2024.'), 'other');
 });
+
+test('every way these sites title a reference list is read, and a heading about searching is not', () => {
+  const count = (h: string) => extractReferences(`${h}\n\n- 厚生労働省. 保育所における感染症対策ガイドライン（2018年改訂版）. https://www.mhlw.go.jp/x.pdf`).length;
+  for (const h of ['## 参考', '## 参考資料', '### 参考リンク（港区公式サイト）', '## 主張ごとの出典', '## 出典と編集注', '## 主張と出典・編集注', '## この原稿の参照資料', '## Sources & Further Reading', '## 11. 参考文献・引用', '## 7. 参考文献📚', '## 参考・出典', '### References']) assert.equal(count(h), 1, h);
+  for (const h of ['## 1. 文献検索と整理', '## 5. 出典を開いて確認する', '## 文献レビュー作成支援プロンプト', '## 参考にしたいリポジトリ', '## 情報源の明示', '## ソース登録']) assert.equal(count(h), 0, h);
+});
+
+test('a source or a quotation written as an MDX card is a reference, and changing the quoted words needs a new check', () => {
+  const card = (quote: string) => extractReferences(`本文\n\n<QuoteCard\n  quote="${quote}"\n  author="Jane Roe"\n  source="Blog"\n  url="https://example.org/a"\n/>`);
+  assert.equal(card('We tested it for a week.').length, 1);
+  assert.notEqual(card('We tested it for a week.')[0]!.key, card('We tested it for a year.')[0]!.key);
+  const [r] = extractReferences('## 参考\n\n<ResourceCard compact\n  type="website"\n  title="データの取り扱い"\n  url="https://example.org/data"\n  description="保持期間。"\n  source="Docs"\n/>');
+  assert.equal(r?.raw, 'データの取り扱い. Docs. https://example.org/data');
+  const [paper] = extractReferences('<ResourceCard type="paper" authors="Roe J, et al." title="A trial of one thing in many people" source="BMJ" year="2024" url="https://doi.org/10.1136/bmj.1" />');
+  assert.equal(paper?.kind, 'article');
+  assert.equal(extractReferences('```mdx\n<ResourceCard title="見本のカードの書き方です" url="https://example.org/x" />\n```').length, 0);
+});

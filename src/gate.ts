@@ -61,7 +61,7 @@ const PERSON = /^\s*\p{Lu}[\p{L}'’-]+(?:\s\p{Lu}[\p{L}'’-]+)?,?\s+(?:[A-Z]{1
 
 /** "Surname AB, et al. Title. Journal. 2015." and 'Roe, L. "Title." Journal, 2019.' name a paper even without volume and page. */
 const namesPaper = (raw: string): boolean => (/\bet\s+al\b/.test(raw) || PERSON.test(raw)) && /\b(?:19|20)\d{2}\b/.test(raw) && !PUBLISHER.test(raw);
-const HEADING = /^#{1,6}\s*(?:\d+[.．]\s*)?(?:主な)?(?:参考文献|引用文献|参考・出典|出典|文献|References|Bibliography)/i;
+const HEADING = /^#{1,6}\s*(?:\d+[.．]\s*)?(?:主な|主張ごとの|主張と|この原稿の)?(?:参考文献|引用文献|参考・出典|参考資料|参照資料|参考リンク|参考情報|参考|出典|文献|情報源|References|Bibliography|Sources|Further Reading)(?:一覧|リスト|と編集注|・編集注|と適用|・引用)?(?![\p{L}\p{N}])/iu;
 
 export function normalize(s: string): string {
   return s
@@ -93,16 +93,31 @@ function pieces(line: string): string[] {
     .filter(Boolean);
 }
 
+/** MDX pages name a source, or quote a person, in a component instead of a list. */
+const CARD = /<(?:ResourceCard|QuoteCard)\b(?:[^>"'{]|"[^"]*"|'[^']*'|\{[^}]*\})*>/g;
+const CARD_MARK = '\u0001';
+function cardsAsLines(text: string): string {
+  return text.replace(CARD, (card) => {
+    const attr = (name: string): string => (card.match(new RegExp(`\\b${name}=(?:"([^"]*)"|'([^']*)'|\\{["'\`]([^}]*)["'\`]\\})`)) ?? []).slice(1).find(Boolean)?.replace(/\s+/g, ' ').trim() ?? '';
+    const quote = attr('quote');
+    const parts = quote ? [`"${quote}"`, attr('author'), attr('source'), attr('date')] : [attr('authors'), attr('title'), attr('source'), attr('year')];
+    const line = [...parts.filter(Boolean).map((p) => p.replace(/[.。]$/, '')), attr('url')].filter(Boolean).join('. ');
+    return line ? `\n${CARD_MARK}- ${line}\n` : '';
+  });
+}
+
 export function extractReferences(text: string): Reference[] {
   const out: Reference[] = [];
   const seen = new Set<string>();
   let section = false;
   let fence = false;
-  for (const line of text.split('\n')) {
+  for (const written of cardsAsLines(text).split('\n')) {
+    const card = written.startsWith(CARD_MARK);
+    const line = card ? written.slice(1) : written;
     if (/^\s*```/.test(line)) { fence = !fence; continue; }
     if (fence) continue;
     if (/^#{1,6}\s/.test(line.trim())) section = HEADING.test(line.trim());
-    for (const piece of pieces(line)) {
+    for (const piece of card ? [line] : pieces(line)) {
       if (/^#{1,6}\s/.test(piece)) {
         section = HEADING.test(piece);
         if (piece.length < 60) continue;
@@ -111,7 +126,7 @@ export function extractReferences(text: string): Reference[] {
       const arxiv = piece.match(/arXiv[:：\s]*(\d{4}\.\d{4,5})/i)?.[1];
       const doi = piece.match(DOI)?.[0] ?? (arxiv && `10.48550/arxiv.${arxiv}`);
       const pmid = piece.match(PMID)?.[1];
-      const listed = section && /^\s*(?:[-*]\s|\[?\d{1,3}[\].)]|【\d+】)/.test(piece) && normalize(piece).length > 12;
+      const listed = (section || card) && /^\s*(?:[-*]\s|\[?\d{1,3}[\].)]|【\d+】)/.test(piece) && normalize(piece).length > 12;
       const isArticle = Boolean(doi || pmid || locate(piece) || (listed && namesPaper(piece.replace(/^\s*(?:[-*•]\s*|\[?\d{1,3}[\].)]\s*|【\d+】)/, ''))));
       if (!isArticle && !listed) continue;
       const raw = piece.length > 900 ? windowAround(piece, doi ?? pmid ?? locate(piece)?.text ?? '') : piece;
