@@ -130,3 +130,43 @@ test('does not bleed one guessed title across multiple identifiers in a span', (
   assert.equal(c[0]?.claimedTitle, undefined);
   assert.equal(c[1]?.claimedTitle, undefined);
 });
+
+const ALPHA = 'Alpha A, et al. Screening for a common childhood condition. J Example. 2019;40(8):405-417.';
+const BETA = 'Beta B, et al. Management of a rare childhood condition. J Example. 2020;41(2):10-19.';
+
+for (const heading of [
+  '## References',
+  '### 参考文献',
+  '## 引用文献 ##',
+  '**References**',
+  '## **参考文献**',
+  '## 7. References',
+  '## Works cited',
+  '## 参考資料',
+  '## 主な参考文献',
+]) {
+  test(`reads a list without identifiers under the Markdown heading "${heading}"`, () => {
+    const c = extractCitations(`# Article\n\nBody text.\n\n${heading}\n\n1. ${ALPHA}\n2. ${BETA}\n`);
+    assert.deepEqual(
+      c.map((x) => x.claimedTitle),
+      ['Screening for a common childhood condition', 'Management of a rare childhood condition'],
+    );
+  });
+}
+
+test('stops reading references at the next Markdown section', () => {
+  const c = extractCitations(
+    `## 参考文献\n\n1. ${ALPHA}\n\n## 著者について\n\nこの記事を書いた人の紹介がここに入ります。\n`,
+  );
+  assert.equal(c.length, 1);
+});
+
+test('keeps reading across subheadings inside the reference section', () => {
+  const c = extractCitations(`## References\n\n### Trials\n\n1. ${ALPHA}\n\n### Guidelines and reviews\n\n2. ${BETA}\n`);
+  assert.equal(c.length, 2);
+});
+
+test('does not treat a heading that only mentions references as the list', () => {
+  const c = extractCitations('## How we check references\n\n1. Read the paper from start to end first.\n');
+  assert.equal(c.length, 0);
+});

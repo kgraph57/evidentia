@@ -102,7 +102,9 @@ interface Span {
 }
 
 const HAS_ID = /10\.\d{4,9}\/|PMID|pubmed|arXiv|\bNCT\d{8}\b|\bISBN/i;
-const REF_SECTION_RE = /(?:^|\n)\s*(?:references|bibliography|引用文献|参考文献)\s*:?\s*\n/i;
+const HEADING_RE = /^(#{1,6})\s/;
+const REF_HEADING_RE =
+  /^(?:#{1,6}\s+)?(?:\*\*)?(?:\d+[.．]\s*)?(?:references|bibliography|works cited|(?:主な)?(?:参考文献|引用文献|参考資料|文献))\s*[:：]?(?:\*\*)?\s*#*$/i;
 
 /**
  * Split text into citation-bearing spans. Inside an explicit references section
@@ -133,15 +135,27 @@ function spansFromText(text: string, fromRefList: boolean): Span[] {
 }
 
 function spans(text: string): Span[] {
-  const refSplit = text.split(REF_SECTION_RE);
-  if (refSplit.length === 1) return spansFromText(text, false);
+  const body: string[] = [];
+  const references: string[] = [];
+  let sectionLevel: number | undefined;
 
-  const beforeReferences = refSplit[0] ?? '';
-  const references = refSplit.slice(1).join('\n');
-  return [
-    ...spansFromText(beforeReferences, false),
-    ...spansFromText(references, true),
-  ];
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    const level = HEADING_RE.exec(trimmed)?.[1]?.length;
+
+    if (REF_HEADING_RE.test(trimmed)) {
+      sectionLevel = level ?? 6;
+    } else if (sectionLevel === undefined) {
+      body.push(line);
+    } else if (level === undefined) {
+      references.push(line);
+    } else if (level <= sectionLevel) {
+      sectionLevel = undefined;
+      body.push(line);
+    }
+  }
+
+  return [...spansFromText(body.join('\n'), false), ...spansFromText(references.join('\n'), true)];
 }
 
 /**

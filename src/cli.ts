@@ -31,7 +31,7 @@ EXAMPLES
 Tiers: ✅ Verified · ⚠️ Bibliographic mismatch · ❌ Hallucination · 🔍 Content review needed
 `;
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 
 interface Args {
   command?: string;
@@ -158,7 +158,7 @@ async function fetchUrl(target: string): Promise<string> {
   try {
     const res = await fetch(target, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'evidentia/1.1.0 (+https://github.com/kgraph57/evidentia)' },
+      headers: { 'User-Agent': 'evidentia/1.1.1 (+https://github.com/kgraph57/evidentia)' },
     });
     if (!res.ok) throw new Error(`Failed to fetch ${target}: HTTP ${res.status}`);
 

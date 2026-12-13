@@ -4,6 +4,20 @@ All notable changes to Evidentia are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/) and the
 [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [1.1.1] — 2026-12-14
+
+### Fixed
+
+- **Reference lists under a Markdown heading are now read.** Only a bare `References` or
+  `参考文献` line used to open the list. Under `## References` or `## 参考文献`, every entry
+  without a DOI, PMID, arXiv, NCT or ISBN identifier was skipped without a message.
+  `Works cited`, `参考資料`, `文献` and `主な参考文献` also open the list. **If you checked a
+  Markdown file with 1.1.0 or earlier, check it again.**
+- The list ends at the next heading of the same or a higher level, so the sections after it
+  are no longer read as references.
+- When no citation is found, the report says that nothing was checked. It used to print a
+  0.0% fabrication rate, which reads as a pass.
+
 ## [1.1.0] — 2026-06-18
 
 ### Added
@@ -64,5 +78,6 @@ First public release. Evidentia becomes a tool, not just a prompt.
 - Reference-file paths in `SKILL.md` are now relative and plugin-portable.
 - README rebuilt around a one-line install, a real demo, and the citation layer.
 
+[1.1.1]: https://github.com/kgraph57/evidentia/releases/tag/v1.1.1
 [1.1.0]: https://github.com/kgraph57/evidentia/releases/tag/v1.1.0
 [1.0.0]: https://github.com/kgraph57/evidentia/releases/tag/v1.0.0
