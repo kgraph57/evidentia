@@ -55,6 +55,7 @@ const squash = (s: string): string => normalize(s).replace(/ /g, '');
 
 function cleanDoi(s: string): string {
   let d = s.replace(/[.,;:）」』】-]+$/, '').toLowerCase();
+  d = d.replace(/\/(?:full|pdf|abstract|epub|data\/.*)$/, '');
   while (d.endsWith(')') && (d.match(/\(/g) ?? []).length < (d.match(/\)/g) ?? []).length) d = d.slice(0, -1).replace(/[.,;:]+$/, '');
   return d;
 }
@@ -182,7 +183,8 @@ function writesTitle(raw: string): boolean {
     });
 }
 
-const CORPORATE = /\b(?:Committee|Subcommittee|Group|Society|Academy|Association|Collaborat\w+|Consortium|Initiative|Network|Organi[sz]ation|Council|Institute|College|Section|Centers?|Panel|Investigators|Foundation|Guidelines?|Report|Statement|Task|Force|Team|Board|Department|Ministry|Federation|League|Union|Nations|Agency)\b|\/|^[A-Z]{2,}(?:\s|$)/;
+const CORPORATE = /\b(?:Committee|Subcommittee|Group|Society|Academy|Association|Collaborat\w+|Consortium|Initiative|Network|Organi[sz]ation|Council|Institute|College|Section|Centers?|Panel|Investigators|Foundation|Guidelines?|Report|Statement|Task|Force|Team|Board|Department|Ministry|Federation|League|Union|Nations|Agency)\b|\/|^[A-Z]{2,}(?:[\s-]|$)/;
+const CORPORATE_PHRASE = /(?:\p{Lu}[\p{L}-]*\s+)*\b(?:Committee|Subcommittee|Council|Section|Society|Academy|Association|Task Force|Working Group|Study Group|Collaborat\w+|Consortium)\b[^;.]*/gu;
 
 /** Surnames as written before the title, or after an explicit author label. */
 function writtenAuthors(raw: string, title: Span | null): { names: string[]; leading: boolean } {
@@ -192,10 +194,12 @@ function writtenAuthors(raw: string, title: Span | null): { names: string[]; lea
   const names = source
     .replace(/["“”「『*_]/g, ' ')
     .replace(/PubMed|PMID[:：]?\s*\d+|—/gi, ' ')
-    .split(/,|;|&|、|\band\b/)
-    .map((p) => p.replace(/\bet\s+al\b\.?|ほか|他$|\([^)]*\)/gi, ' ').split(/\s+/).filter((w) => w && !/^(?:[A-Z]{1,4}|[A-Z](?:[.-][A-Z])*\.?|(?:[A-Z]\.)+|Jr\.?|Sr\.?|II+|\d+\w*)[.]?$/.test(w)).join(' ').replace(/[.:]+$/, '').trim())
+    .replace(CORPORATE_PHRASE, ' ')
+    .replace(/（[^）]*）/g, ' ')
+    .split(/,|;|&|、|／|\band\b/)
+    .map((p) => p.replace(/\bet\s+al\b\.?|ほか|他$|\([^)]*\)/gi, ' ').split(/\s+/).filter((w) => w && !/^(?:[A-Z]{1,4}|[A-Z](?:[.-][A-Z])*\.?|(?:[A-Z]\.)+|Jr\.?|Sr\.?|II+|\d+\w*)[.]?$/.test(w)).join(' ').replace(/[.:\s-]+$/, '').trim())
     .filter((p) => /^\p{Lu}|^(?:de|van|von|der|den|la|le|el|al|di|da|dos|ten|te)\s/iu.test(p) && p.length > 1 && p.split(/\s+/).length < 5 && !CORPORATE.test(p));
-  return { names, leading: true };
+  return { names, leading: !/最終|責任/.test(source) };
 }
 
 function surname(author: string): string {
@@ -218,7 +222,7 @@ function sameSurname(written: string, author: string): boolean {
 export function compare(raw: string, rec: PaperRecord): string[] {
   const problems: string[] = [];
   const title = titleMatches(raw, rec.title);
-  const { names } = writtenAuthors(raw, title);
+  const { names, leading } = writtenAuthors(raw, title);
   const locator = raw.match(LOCATOR);
   const people = rec.authors.filter((a) => !CORPORATE.test(a));
   if (!title) {
@@ -232,7 +236,7 @@ export function compare(raw: string, rec: PaperRecord): string[] {
     const unknown = names.filter((n) => !people.some((a) => sameSurname(n, a)));
     if (unknown.length) problems.push(`authors: ${unknown.join(', ')}`);
     else if (!sameSurname(names[0]!, people[0]!)) problems.push(`first author: ${names[0]}`);
-    else if (names.some((n, i) => people[i] && !sameSurname(n, people[i]!))) problems.push(`author order: ${names.join(', ')}`);
+    else if (leading && names.some((n, i) => people[i] && !sameSurname(n, people[i]!))) problems.push(`author order: ${names.join(', ')}`);
   }
   const years = [...raw.replace(new RegExp(DOI.source, 'g'), ' ').matchAll(/(?<!\d)((?:19|20)\d{2})(?!\d)/g)].map((m) => Number(m[1]));
   if (locator) {
@@ -240,9 +244,10 @@ export function compare(raw: string, rec: PaperRecord): string[] {
     const issue = issueA ?? issueB;
     if (rec.years.length && !rec.years.includes(Number(y))) problems.push(`year: ${y}`);
     const recVolume = rec.volume?.replace(/\s*(?:Suppl|Pt|Spec).*$/i, '');
-    if (recVolume && vol !== recVolume) problems.push(`volume: ${vol}`);
+    const cochrane = /^cd\d/i.test(page!) && vol === rec.issue;
+    if (recVolume && vol !== recVolume && !cochrane) problems.push(`volume: ${vol}`);
     if (rec.issue && issue && !/suppl|pt/i.test(issue + rec.issue) && squash(issue) !== squash(rec.issue) && !squash(rec.issue).startsWith(squash(issue)) && !squash(issue).startsWith(squash(rec.issue))) problems.push(`issue: ${issue}`);
-    if (rec.firstPage && squash(page!) !== squash(rec.firstPage)) problems.push(`page: ${page}`);
+    if (rec.firstPage && squash(page!) !== squash(rec.firstPage) && squash(page!) !== squash(rec.firstPage).replace(/(?<=\d)[a-z]$/, '')) problems.push(`page: ${page}`);
   } else if (title && years.length && rec.years.length && !years.some((y) => rec.years.includes(y))) {
     problems.push(`year: ${years.join('/')}`);
   }

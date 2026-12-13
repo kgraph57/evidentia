@@ -122,3 +122,21 @@ test('British spelling and hyphens do not count as a different title', () => {
   const rec: PaperRecord = { id: 'x', title: 'Repeated testing improves long-term retention relative to repeated study: a randomised controlled trial.', authors: ['Larsen DP'], years: [2009], volume: '43', firstPage: '1174' };
   assert.deepEqual(compare('Larsen DP, et al. Repeated testing improves long term retention relative to repeated study: a randomized controlled trial. Med Educ. 2009;43(12):1174-1181.', rec), []);
 });
+
+test('real references that used to be stopped by mistake pass', () => {
+  const frontiers: PaperRecord = { id: 'x', title: "Symptomatic Meckel's Diverticulum in Pediatric Patients-Case Reports and Systematic Review of the Literature.", authors: ['Keese D', 'Rolle U'], years: [2019], doi: '10.3389/fped.2019.00267', volume: '7', firstPage: '267' };
+  assert.deepEqual(compare("Symptomatic Meckel's Diverticulum in Pediatric Patients—Case Reports and Systematic Review of the Literature https://www.frontiersin.org/journals/pediatrics/articles/10.3389/fped.2019.00267/full", frontiers), []);
+  const aap: PaperRecord = { id: 'x', title: 'Abusive head trauma in infants and children.', authors: ['Christian CW', 'Block R', 'Committee on Child Abuse and Neglect', 'American Academy of Pediatrics'], years: [2009], volume: '123', issue: '5', firstPage: '1409' };
+  assert.deepEqual(compare('Christian CW, Block R, Committee on Child Abuse and Neglect. Abusive head trauma in infants and children. Pediatrics. 2009;123(5):1409-1411.', aap), []);
+  const cochrane: PaperRecord = { id: 'x', title: 'Topical treatments for cutaneous warts.', authors: ['Kwok CS', 'Gibbs S'], years: [2012], volume: '2012', issue: '9', firstPage: 'CD001781' };
+  assert.deepEqual(compare('Kwok CS, et al. Topical treatments for cutaneous warts. Cochrane Database Syst Rev. 2012;9:CD001781.', cochrane), []);
+  const supplement: PaperRecord = { id: 'x', title: 'Activity of serotonergic neurons in behaving animals.', authors: ['Jacobs BL', 'Fornal CA'], years: [1999], volume: '21', issue: '2 Suppl', firstPage: '9S' };
+  assert.deepEqual(compare('Jacobs BL, Fornal CA. Activity of serotonergic neurons in behaving animals. Neuropsychopharmacology. 1999;21(2 Suppl):9S-15S.', supplement), []);
+  const listed: PaperRecord = { id: 'x', title: 'Brain-gut-microbiota interactions in sleep disorders.', authors: ['Wang Z', 'Wu Y', 'Lu L'], years: [2025] };
+  assert.deepEqual(compare('論文タイトル：Brain-gut-microbiota interactions in sleep disorders- 著者：Zhe Wang（第一）, Lin Lu（最終）- 雑誌：Brain Medicine, 2025', listed), []);
+});
+
+test('an invented coauthor beside a committee is still caught', () => {
+  const aap: PaperRecord = { id: 'x', title: 'Abusive head trauma in infants and children.', authors: ['Christian CW', 'Block R', 'Committee on Child Abuse and Neglect'], years: [2009], volume: '123', issue: '5', firstPage: '1409' };
+  assert.deepEqual(compare('Christian CW, Tanaka K, Committee on Child Abuse and Neglect. Abusive head trauma in infants and children. Pediatrics. 2009;123(5):1409-1411.', aap), ['authors: Tanaka']);
+});
