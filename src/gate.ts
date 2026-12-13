@@ -63,7 +63,7 @@ function cleanDoi(s: string): string {
 /** Split one physical line that packs several references, as older posts do. */
 function pieces(line: string): string[] {
   return line
-    .split(/(?=【\d{1,3}】)|(?=\[\^\d{1,3}\]:)|(?=\s\[\d{1,3}\]\s)|(?<=[.。)\]\/]|\d{4})\s*[-・]\s*(?=[A-Z][a-z]+[\s,])|(?<=[^\s-])-\s(?=[\p{Lu}][\p{L}'’-]+[\s,]+[\p{L}])|(?=#{2,6}\s)/u)
+    .split(/(?=【\d{1,3}】)|(?=\[\^\d{1,3}\]:)|(?=\s\[\d{1,3}\]\s)|(?<=[.。)\]\/]|\d{6})\s*[-・]\s*(?=[A-Z][a-z]+[\s,])|(?<=[^\s-])-\s(?=[\p{Lu}][\p{L}'’-]+[\s,]+[\p{L}])|(?=#{2,6}\s)/u)
     .map((p) => p.trim())
     .filter(Boolean);
 }
