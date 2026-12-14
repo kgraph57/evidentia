@@ -171,6 +171,24 @@ test('a 429 rate-limit is also surfaced as Tier 2, not a crash or a fake verdict
   assert.equal(r.tier.tier, 2);
 });
 
+test('a title-only citation says the search was unavailable, not that nothing was found', async () => {
+  for (const status of [429, 503]) {
+    const opts: VerifyOptions = { fetchImpl: statusFetch(status), retries: 0 };
+    const r = await verifyCitation(baseCitation({ claimedTitle: REAL_TITLE }), opts);
+    assert.equal(r.tier.tier, 2);
+    assert.equal(r.resolverOutcomes.openalexTitle?.status, 'unreachable');
+    assert.match(r.tier.reason, /unavailable/);
+    assert.doesNotMatch(r.tier.reason, /[Nn]ot found/);
+  }
+});
+
+test('a title-only citation that the search answers with no match is reported as not found', async () => {
+  const opts: VerifyOptions = { fetchImpl: fakeFetch({ 'openalex.org/works?': { results: [] } }) };
+  const r = await verifyCitation(baseCitation({ claimedTitle: REAL_TITLE }), opts);
+  assert.equal(r.tier.tier, 2);
+  assert.match(r.tier.reason, /Not found/);
+});
+
 test('NCT — a registered trial verifies (Tier 1)', async () => {
   const opts: VerifyOptions = {
     fetchImpl: fakeFetch({

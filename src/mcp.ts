@@ -12,7 +12,7 @@ import { verifyText } from './index.ts';
 import { renderMarkdown } from './report.ts';
 import type { VerifyOptions } from './types.ts';
 
-const SERVER = { name: 'evidentia', version: '1.1.1' };
+const SERVER = { name: 'evidentia', version: '1.1.2' };
 const SUPPORTED_PROTOCOL = '2025-06-18';
 
 interface RpcRequest {

@@ -2,7 +2,7 @@ import type { ResolvedRecord, ExtractedCitation, VerifyOptions } from './types.t
 import { titleSimilarity } from './text.ts';
 import { readHttpCache, writeHttpCache } from './cache.ts';
 
-const UA_BASE = 'evidentia/1.1.1 (https://github.com/kgraph57/evidentia)';
+const UA_BASE = 'evidentia/1.1.2 (https://github.com/kgraph57/evidentia)';
 
 function userAgent(mailto?: string): string {
   return mailto ? `${UA_BASE} mailto:${mailto}` : UA_BASE;

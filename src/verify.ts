@@ -369,6 +369,14 @@ async function classifyOnline(c: ExtractedCitation, opts: VerifyOptions): Promis
   } else if (c.claimedTitle) {
     // Identifier-free citation: existence check by title only.
     resolved = await searchTitleWithOutcome(c, opts, resolverOutcomes);
+    if (hasUnreachable(resolverOutcomes)) {
+      return result(
+        c,
+        resolverOutcomes,
+        tier(2, 'Content review needed', 'This title could not be searched because OpenAlex was unavailable. Re-run to retry.'),
+        [],
+      );
+    }
     if (!resolved || resolved.matchScore < TITLE_MAYBE) {
       // Absence from the indexed literature does NOT prove fabrication for a
       // title-only citation — it may be a guideline, book, website, or other
