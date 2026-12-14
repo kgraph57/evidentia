@@ -4,6 +4,14 @@ All notable changes to Evidentia are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/) and the
 [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [1.1.2] — 2026-12-14
+
+### Fixed
+
+- **An outage is no longer reported as "not found".** When OpenAlex was down or rate-limited, a
+  reference without an identifier was reported as "Not found in the indexed literature". It now
+  says that the title could not be searched and to re-run. The tier is unchanged.
+
 ## [1.1.1] — 2026-12-14
 
 ### Fixed
