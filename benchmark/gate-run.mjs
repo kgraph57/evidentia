@@ -127,7 +127,7 @@ async function judge(text) {
 const passes = (verdict) => verdict.status === 'verified' || verdict.status === 'retracted';
 const truths = new Map();
 async function truthOf(c) {
-  if (!truths.has(c.id)) truths.set(c.id, await lookup.byPmid(c.pmid));
+  if (!truths.has(c.id)) truths.set(c.id, c.pmid ? await lookup.byPmid(c.pmid) : await lookup.byDoi(c.doi));
   return truths.get(c.id);
 }
 
@@ -136,7 +136,7 @@ for (const [n, c] of cases.entries()) {
   let truth;
   try { truth = await truthOf(c); } catch (err) { truth = down(err); }
   const { ref, verdict } = await judge(c.text);
-  const right = verdict && passes(verdict) && (verdict.id === `pmid:${c.pmid}` || (truth?.doi && verdict.id === `doi:${truth.doi}`));
+  const right = verdict && passes(verdict) && [c.pmid && `pmid:${c.pmid}`, c.doi && `doi:${c.doi}`, truth?.doi && `doi:${truth.doi}`].includes(verdict.id);
   const outcome = truth?.status === 'unavailable' || verdict?.status === 'unavailable' ? 'unavailable'
     : !ref ? 'not-extracted'
     : ref.kind === 'other' ? 'needs-person'

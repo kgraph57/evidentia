@@ -7,8 +7,10 @@
  * Reads PubMed Central open-access articles under CC BY or CC0 through NCBI
  * E-utilities and writes benchmark/gate-cases.jsonl, one reference per line:
  * the reference as the citing article printed it with every identifier removed,
- * and the PMID the citing article's XML gives for it. QUERY, DATE and SEED fix
- * the set, so a rerun writes the same file while PMC is unchanged.
+ * and the PMID the citing article's XML gives for it. CORRECTIONS holds the few
+ * cases where that PMID is wrong; such a case may carry a DOI in place of, or
+ * beside, the PMID. QUERY, DATE and SEED fix the set, so a rerun writes the same
+ * file while PMC is unchanged.
  */
 import { rename, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +24,12 @@ const PER_JOURNAL = 2;
 const BATCH = 20;
 const EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
 const OUT = fileURLToPath(new URL('gate-cases.jsonl', import.meta.url));
+/** Cases where the PMID in the citing article's XML is not the paper the reference names. Found by reading the gate's verdicts. */
+const CORRECTIONS = {
+  'PMC10940497-nop22130-bib-0030': { pmid: undefined, doi: '10.1016/j.compedu.2021.104184', note: 'The XML gives PMID 34230741, another paper by the same group. The reference names the Computers & Education paper, which PubMed does not hold.' },
+  'PMC10977627-ofae122-B25': { pmid: '25269391', note: 'The XML gives PMID 17636808, the 2007 version of this Cochrane review. The reference names the 2014 version.' },
+  'PMC11522142-CR52': { doi: '10.1037/0033-295x.100.4.674', note: 'The PubMed record carries no DOI, so the DOI is given here.' },
+};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let nextStart = 0;
@@ -159,7 +167,7 @@ for (let i = 0; i < order.length && cases.length < TARGET; i += BATCH) {
   process.stderr.write(`read ${articlesRead} articles, ${cases.length} cases\n`);
 }
 
-await writeFile(`${OUT}.tmp`, cases.map((c) => JSON.stringify(c)).join('\n') + '\n');
+await writeFile(`${OUT}.tmp`, cases.map((c) => JSON.stringify({ ...c, ...CORRECTIONS[c.id] })).join('\n') + '\n');
 await rename(`${OUT}.tmp`, OUT);
 
 const articles = new Set(cases.map((c) => c.from)).size;
