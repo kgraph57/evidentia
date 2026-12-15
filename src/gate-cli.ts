@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync, globSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { extractReferences, readable, unproven, verifyReference, type Ledger, type Reference, type Verdict } from './gate.ts';
 import { createLookup } from './lookup.ts';
 import { RegistryUnavailableError } from './registries.ts';
@@ -25,6 +25,24 @@ const option = (argv: string[], name: string): string | undefined => {
   return i >= 0 ? argv[i + 1] : undefined;
 };
 
+export function expandGlob(pattern: string): string[] {
+  const parts = pattern.replace(/^\.\//, '').split('/');
+  const first = parts.findIndex((part) => /[*?]/.test(part));
+  if (first < 0) return [];
+  const root = parts.slice(0, first).join('/') || (pattern.startsWith('/') ? '/' : '.');
+  const source = parts
+    .join('/')
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*\*\/|\*\*|\*|\?/g, (m) => (m === '**/' ? '(?:.*/)?' : m === '**' ? '.*' : m === '*' ? '[^/]*' : '[^/]'));
+  const matches = new RegExp(`^${source}$`);
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = dir === '.' ? entry.name : `${dir.replace(/\/$/, '')}/${entry.name}`;
+      return entry.isDirectory() ? walk(path) : matches.test(path) ? [path] : [];
+    });
+  return existsSync(root) ? walk(root) : [];
+}
+
 export function runConfirm(argv: string[]): number {
   const path = option(argv, '--ledger');
   const source = option(argv, '--source');
@@ -50,7 +68,7 @@ export async function runGate(argv: string[]): Promise<number> {
     process.stderr.write(GATE_HELP);
     return 2;
   }
-  const names = [...new Set(inputs.flatMap((p) => (existsSync(p) ? [p] : globSync(p))))].sort();
+  const names = [...new Set(inputs.flatMap((p) => (existsSync(p) ? [p] : expandGlob(p))))].sort();
   if (!names.length) {
     process.stderr.write(`No files match: ${inputs.join(' ')}\n`);
     return 2;

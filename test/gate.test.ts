@@ -1,4 +1,7 @@
 import { test } from 'node:test';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { expandGlob } from '../src/gate-cli.ts';
 import assert from 'node:assert/strict';
 import { compare, extractReferences, readable, unproven, verifyReference, type Lookup, type PaperRecord } from '../src/gate.ts';
 
@@ -207,4 +210,14 @@ test('a source or a quotation written as an MDX card is a reference, and changin
   assert.equal(paper?.kind, 'article');
   assert.equal(extractReferences('<ResourceCard title="次のレッスンへ進むカードです" url="/learn/next-lesson" />').length, 0);
   assert.equal(extractReferences('```mdx\n<ResourceCard title="見本のカードの書き方です" url="https://example.org/x" />\n```').length, 0);
+});
+
+test('a quoted glob finds the files under every folder, and nothing else', () => {
+  const root = mkdtempSync(`${tmpdir()}/evidentia-glob-`);
+  mkdirSync(`${root}/articles/2026`, { recursive: true });
+  for (const name of ['articles/a.md', 'articles/2026/b.md', 'articles/2026/c.mdx', 'articles/notes.txt']) writeFileSync(`${root}/${name}`, '');
+  assert.deepEqual(expandGlob(`${root}/articles/**/*.md`).sort(), [`${root}/articles/2026/b.md`, `${root}/articles/a.md`]);
+  assert.deepEqual(expandGlob(`${root}/articles/*.md`), [`${root}/articles/a.md`]);
+  assert.deepEqual(expandGlob(`${root}/articles/2026/?.mdx`), [`${root}/articles/2026/c.mdx`]);
+  assert.deepEqual(expandGlob(`${root}/missing/*.md`), []);
 });
