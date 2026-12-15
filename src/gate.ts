@@ -60,11 +60,11 @@ function locate(raw: string): Locator | null {
   return null;
 }
 
-const PUBLISHER = /\bIn:|\beds?\b|Press\b|Publish|Elsevier|Springer\b|Penguin|Random House|Routledge|McGraw|Books?\b|Brookes|Pearson|Wiley\b|Freeman\b|arXiv|https?:/i;
+const PUBLISHER = /\bIn:|(?<!Blood )\bPress\b|Publish|Elsevier|Springer\b|Penguin|Random House|Routledge|McGraw|Books?\b|Brookes|Pearson|Wiley\b|Freeman\b|arXiv|https?:/i;
 const PERSON = /^\s*\p{Lu}[\p{L}'’-]+(?:\s\p{Lu}[\p{L}'’-]+)?,?\s+(?:[A-Z]{1,3}\b|[A-Z]\.)/u;
 
 /** "Surname AB, et al. Title. Journal. 2015." and 'Roe, L. "Title." Journal, 2019.' name a paper even without volume and page. */
-const namesPaper = (raw: string): boolean => (/\bet\s+al\b/.test(raw) || PERSON.test(raw)) && /\b(?:19|20)\d{2}\b/.test(raw) && !PUBLISHER.test(raw);
+const namesPaper = (raw: string): boolean => (/\bet\s+al\b/.test(raw) || PERSON.test(raw)) && /\b(?:19|20)\d{2}\b/.test(raw) && !PUBLISHER.test(raw) && !/\b[Ee]ds?\b/.test(raw);
 const HEADING = /^#{1,6}\s*(?:\d+[.．]\s*)?(?:主な|主張ごとの|主張と|この原稿の)?(?:参考文献|引用文献|参考・出典|参考資料|参照資料|参考リンク|参考情報|参考|出典|文献|情報源|References|Bibliography|Sources|Further Reading)(?:一覧|リスト|と編集注|・編集注|と適用|・引用)?(?![\p{L}\p{N}])/iu;
 
 export function normalize(s: string): string {

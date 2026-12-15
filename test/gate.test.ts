@@ -260,6 +260,15 @@ test('a supplement written between volume and issue is read', () => {
   assert.deepEqual(compare(suppl.replace('e26126', 'e26162'), regimens), ['page: e26162']);
 });
 
+test('author initials and journal words are not read as a publisher', () => {
+  assert.equal(kindOf('Barker ED, Oliver BR, Maughan B. Co-occurring problems of early onset persistent, childhood limited, and adolescent onset conduct problem youth. J Child Psychol Psychiatry. 2010.'), 'article');
+  assert.equal(kindOf('Mao W, et al. Cystatin C in evaluating renal function in ureteral calculi hydronephrosis in adults. Kidney Blood Press Res. 2020.'), 'article');
+  assert.equal(kindOf('Yamashita K, et al. Testicular Leydig cells express Klk21, a tissue kallikrein. Biol Reprod. 2015.'), 'article');
+  assert.equal(kindOf('Fleisher GR, Ludwig S, eds. Textbook of Pediatric Emergency Medicine. 6th ed. 2010.'), 'other');
+  assert.equal(kindOf('Paller AS, Mancini AJ. Pediatric dermatology. Oxford University Press; 2010.'), 'other');
+  assert.equal(kindOf('Smith J, et al. Pediatric dermatology. In press. 2024.'), 'other');
+});
+
 test('a legacy entry never covers a journal article', () => {
   const text = '## References\n- Russell KF, et al. Glucocorticoids for croup. Cochrane Database Syst Rev. 2011;(1):CD001955.';
   const [ref] = extractReferences(text);
