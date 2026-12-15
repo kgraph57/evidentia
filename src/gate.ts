@@ -61,7 +61,7 @@ function locate(raw: string): Locator | null {
 }
 
 const PUBLISHER = /\bIn:|(?<!Blood )\bPress\b|Publish|Elsevier|Springer\b|Penguin|Random House|Routledge|McGraw|Books?\b|Brookes|Pearson|Wiley\b|Freeman\b|arXiv|https?:/i;
-const PERSON = /^\s*\p{Lu}[\p{L}'’-]+(?:\s\p{Lu}[\p{L}'’-]+)?,?\s+(?:[A-Z]{1,3}\b|[A-Z]\.)/u;
+const PERSON = /^\s*(?:\p{Lu}[\p{L}'’‐-]+(?:\s\p{Lu}[\p{L}'’‐-]+)?,?\s+(?:[A-Z]{1,4}\b|[A-Z]\.)|(?:[A-Z]\.\s?){1,3}\p{Lu}[\p{L}'’‐-]+,)/u;
 
 /** "Surname AB, et al. Title. Journal. 2015." and 'Roe, L. "Title." Journal, 2019.' name a paper even without volume and page. */
 const namesPaper = (raw: string): boolean => (/\bet\s+al\b/.test(raw) || PERSON.test(raw)) && /\b(?:19|20)\d{2}\b/.test(raw) && !PUBLISHER.test(raw) && !/\b[Ee]ds?\b/.test(raw);

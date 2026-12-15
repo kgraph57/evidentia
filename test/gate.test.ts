@@ -269,6 +269,13 @@ test('author initials and journal words are not read as a publisher', () => {
   assert.equal(kindOf('Smith J, et al. Pediatric dermatology. In press. 2024.'), 'other');
 });
 
+test('four initials, initials before the surname, and a typeset hyphen in a surname still name a person', () => {
+  assert.equal(kindOf('Holman CDAJ, Bass AJ, Rouse IL, Hobbs MST. Population-based linkage of health records in Western Australia: development of a health services research linked database. Aust N Z J Public Health. 1999.'), 'article');
+  assert.equal(kindOf('S. O. Dodonova, F. Zhu, C. Dienemann, J. Taipale, P. Cramer, Nucleosome-bound SOX2 and SOX11 structures elucidate pioneer factor function. Nature (2020).'), 'article');
+  assert.equal(kindOf('Pylayeva‐Gupta Y, Grabocka E, Bar‐Sagi D. RAS oncogenes: weaving a tumorigenic web. Nat Rev Cancer. 2011.'), 'article');
+  assert.equal(kindOf('U.S. Food and Drug Administration. Pediatric study plans: guidance for industry. 2020.'), 'other');
+});
+
 test('a legacy entry never covers a journal article', () => {
   const text = '## References\n- Russell KF, et al. Glucocorticoids for croup. Cochrane Database Syst Rev. 2011;(1):CD001955.';
   const [ref] = extractReferences(text);
