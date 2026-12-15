@@ -234,4 +234,4 @@ Evidentia is a pre-publication aid for writers, editors, and researchers — **n
 
 **Do not read this file as a reason to give vitamin D, withhold vitamin D, or change a pediatric ARTI protocol.** The only operational output is: this draft must not ship.
 
-Operating model: [`skills/medical-fact-check/references/verification-workflow.md`](../../skills/medical-fact-check/references/verification-workflow.md). Adversarial rules: [`skills/medical-fact-check/references/adversarial-review.md`](../../skills/medical-fact-check/references/adversarial-review.md).
+Operating model: [`skills/medical-fact-check/SKILL.md`](../../skills/medical-fact-check/SKILL.md). Adversarial rules: [`skills/medical-fact-check/references/adversarial-review.md`](../../skills/medical-fact-check/references/adversarial-review.md).

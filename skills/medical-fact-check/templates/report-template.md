@@ -262,32 +262,21 @@ Scoring gates: a **KILL** forces overall score ≤ D (F if ethics, harm, or fabr
 
 ## 4. Citation Verification Results
 
-[Include this section when the content contains citations. Omit if no citations are present. Engine tier is existence; semantic is honesty — do not collapse them.]
+[Include this section when the content contains citations. Omit if no citations are present. The gate result is existence; the claim check is honesty — do not collapse them.]
 
-| # | Citation | Engine tier | Semantic | Classification | Notes |
-|---|----------|-------------|----------|----------------|-------|
-| 1 | [Author, Year, Journal; DOI/PMID/NCT] | [1–4 / unresolved / n/a] | [supports / cherry-pick / mismatch / n/a] | [Verified / Content review needed / Bibliographic mismatch / Hallucination] | [Details; include lookupVerified / resolverOutcomes when useful] |
+| # | Citation | Gate result | Claim check | Notes |
+|---|----------|-------------|-------------|-------|
+| 1 | [Author, Year, Journal; DOI/PMID/NCT] | [verified / mismatch / not-found / retracted / unchecked] | [supports / wrong-number / wrong-study / not-supported / overstated / uncertain] | [Registry record, or the source sentence] |
 
-**Engine JSON** (paste or summarize `evidentia check --format json`; never invent a tier if the engine was not run):
+**Gate output**: [paste the blocks the gate printed, or write "gate not run — references unchecked"]
 
-```json
-[paste engine output or write "engine not run — citations marked unresolved"]
-```
-
-**Summary**: [X] of [Y] citations verified. [Z] hallucinations detected. [N] marked Content review needed (semantic misuse and/or unindexed sources). [U] unresolved (engine unreachable).
-
----
-
-
-## 4b. Integrity stamp / ship gate
-
-See `references/ship-gate.md`. **AMPL QA**: [yes/no]. **Ship**: [no / caveats / human-ack]. **T4 title confirmation**: [done / n/a]. **Retractions**: [none / list]. **Databases**: CrossRef, PubMed, OpenAlex, arXiv, ClinicalTrials.gov. **Timestamp**: [ISO-8601].
+**Summary**: [X] of [Y] references verified. [Z] not found. [W] sentences do not match their source. [U] unchecked.
 
 ---
 
 ## 5. Adversarial review
 
-**Pass number**: [1 / 2 / 3 of 3]
+**Round**: [1 / 2 / 3 of 3]
 
 ### Lenses
 
@@ -309,10 +298,10 @@ See `references/ship-gate.md`. **AMPL QA**: [yes/no]. **Ship**: [no / caveats / 
 
 | # | Question | Yes / No / n/a | Evidence |
 |---|----------|----------------|----------|
-| 1 | Did I run the engine? If not, marked unresolved rather than guessed a tier? | | |
-| 2 | Refused to override T4, and confirmed claimed title absent or swapped? | | |
-| 3 | ISBN / guideline / title-only treated as Content review needed, never Hallucination? | | |
-| 4 | Read an abstract for each T1 citation used to support a numeric or causal claim? | | |
+| 1 | Did I run the gate? If not, marked the references unchecked rather than guessed? | | |
+| 2 | Refused to call a not-found reference "probably real", and searched the claimed title myself? | | |
+| 3 | Opened each guideline, book or web page, and never called one fabricated because a registry lacks it? | | |
+| 4 | Read an abstract for each verified reference used to support a numeric or causal claim? | | |
 | 5 | Every cited numeric claim matches the paper's primary finding, population, and effect direction? | | |
 | 6 | Every causal verb earned? | | |
 | 7 | Relative risk accompanied by absolute risk / NNT where a magnitude is claimed? | | |
@@ -324,33 +313,19 @@ See `references/ship-gate.md`. **AMPL QA**: [yes/no]. **Ship**: [no / caveats / 
 
 ---
 
-## 6. Loop log
-
-| Loop | Runs | Result | Remaining issues |
-|------|------|--------|------------------|
-| Engine | [1 or 2; command used] | [JSON received / unreachable → unresolved] | |
-| Semantic | [N abstracts fetched; 1 extra lookup max per cite] | [supports / cherry-pick / mismatch / n/a counts] | |
-| Adversarial | [pass # of 3] | [KILL / MAJOR / MINOR / PASS] | |
-| Correction | [0–3] | [re-entered from engine / cap reached] | |
-
-**Remaining issues after this pass**:
-- [List, or "None"]
-
----
-
-## 7. Critical Concerns
+## 6. Critical Concerns
 
 [Flag any high-severity issues that require immediate attention. If none, state "No critical concerns identified."]
 
 ---
 
-## 8. Strengths
+## 7. Strengths
 
 [List positive aspects of the content that are worth noting.]
 
 ---
 
-## 9. Suggested Corrections
+## 8. Suggested Corrections
 
 [Provide before/after examples for the most important issues.]
 
@@ -364,13 +339,13 @@ See `references/ship-gate.md`. **AMPL QA**: [yes/no]. **Ship**: [no / caveats / 
 
 ---
 
-## 10. References
+## 9. References
 
 [List the guidelines, papers, and trusted sources used during this evaluation.]
 
 ---
 
-## 11. Evaluator Notes
+## 10. Evaluator Notes
 
 [Overall commentary, caveats about the evaluation, and any limitations of this AI-based review.]
 

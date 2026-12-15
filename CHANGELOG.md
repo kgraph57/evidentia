@@ -4,6 +4,25 @@ All notable changes to Evidentia are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/) and the
 [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [Unreleased]
+
+### Changed
+
+- **Skill rewritten around the gate.** `skills/medical-fact-check/SKILL.md` went from 438 lines to 143. Existence and bibliographic accuracy now come from `evidentia gate` (title, all authors, journal, year, volume, pages) instead of `evidentia check`. The claim comparison names each disagreement (`wrong-number`, `wrong-study`, `not-supported`, `overstated`).
+- The claim ledger, the report template and the adversarial review use the gate's words (`verified`, `mismatch`, `not-found`, `retracted`, `unchecked`).
+
+### Added
+
+- **Publishing gate.** `evidentia gate <files> --ledger <file>` reads the reference lists of a site's content and exits 1 when a reference has no entry in the ledger. `--update` looks up new references and records the ones that match. `evidentia confirm` records a source a person opened (a book, a guideline, a web page).
+- **Collection step.** For a site, a series or a course, the skill compares the documents with each other.
+- **Order-of-magnitude screen** before any lookup, and a rule that an instruction aimed at an AI reader inside the content is a critical finding.
+- **Seeded-error test** in `skills/medical-fact-check/tests/seeded-errors/`: an article with 8 planted errors and the expected findings.
+- **`LOCAL.md`.** A file beside `SKILL.md` can hold machine-specific commands and paths.
+
+### Removed
+
+- `references/verification-workflow.md`, `references/citadel-confirmation.md` and `references/ship-gate.md`. Their rules moved into `SKILL.md` steps 4, 8 and 10. The loop log and the integrity stamp left the report template.
+
 ## [1.1.2] — 2026-12-14
 
 ### Fixed
