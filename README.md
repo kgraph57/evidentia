@@ -163,6 +163,8 @@ The seeded-error test in [`skills/medical-fact-check/tests/seeded-errors/`](skil
 
 [`benchmark/cases.jsonl`](benchmark/cases.jsonl) holds 22 citations with known tiers. On 2026-12-15, `check` gave the expected tier for all 22 ([benchmark/RESULTS.md](benchmark/RESULTS.md)). Every case carries a DOI, PMID, arXiv ID, NCT number or ISBN, so the set says nothing about references with only a title and authors. 22 cases are too few to give a false-alarm rate. The set does not measure `gate` or `claims`.
 
+`gate` has its own set: 400 real references without an identifier, taken from PubMed Central reference lists, and 1,034 copies with one field changed. On 2026-12-16 the gate verified 378 of the 400 (94.5%) as the right paper and none as another paper. Of the 22 it blocked, 13 differ from the registry record and 1 was a real paper it failed to match. It verified none of the copies with a changed year or first page, 4 of 147 with a changed volume, and 2 of 150 with a changed title word. It does not compare the journal name, so all 148 copies with another journal verified. The method and the limits of these numbers are in [benchmark/RESULTS.md](benchmark/RESULTS.md).
+
 ## Limits
 
 - `check` and `gate` prove that a reference exists and that its bibliographic record is right. They do not read the paper.

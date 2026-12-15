@@ -10,6 +10,60 @@ The weekly CI job runs the benchmark with the live tests and fails below 100%.
 
 ## What this number does not show
 
-- Every case carries a DOI, PMID, arXiv ID, NCT number or ISBN. A reference with only a title, authors and a journal goes through `evidentia gate`, which this set does not measure.
+- Every case carries a DOI, PMID, arXiv ID, NCT number or ISBN. A reference with only a title, authors and a journal goes through `evidentia gate`, which the next section measures.
 - 22 cases cannot give a false-alarm rate worth quoting. The set says the engine still agrees with 22 known answers, and no more.
 - Whether a sentence matches the paper it cites is outside this set.
+
+## The gate on references without an identifier
+
+`npm run bench:gate` runs `evidentia gate` on 400 real references and on 1,034 altered copies of them, against live PubMed and Crossref. No reference carries a DOI or PMID. [README.md](README.md#the-gate-benchmark) describes the two sets.
+
+### Real references: how often the gate proves a real paper
+
+| Date | Engine | Cases | Verified as the right paper | Verified as another paper | Blocked |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 2026-12-15 | 1.2.0 | 400 | 359 (89.8%) | 0 | 41 (10.3%) |
+| 2026-12-16 | 22ca3ff, unreleased | 400 | 378 (94.5%) | 0 | 22 (5.5%) |
+
+A blocked reference is one the gate reports as `mismatch`, `not-found` or `needs-person`. Blocked does not mean the gate was wrong. Reference lists written by people hold errors, so each of the 22 blocked references of the second run was read against the registry record:
+
+| What the reading found | References |
+| --- | ---: |
+| The reference differs from the record: a wrong or inverted author name (5), authors left out with no "et al" (2), a wrong year (2), issue (1) or page (2), a title word (1) | 13 |
+| The pages are written as `1–18` and the record holds an article number | 4 |
+| Not a journal article, or no year is written, so a person has to open it | 4 |
+| The gate did not match a real paper. The record's title holds a spelling error that the reference corrects | 1 |
+
+21 references that 1.2.0 blocked now verify: 14 were written in a style it did not read, such as `Nature 580, 669–672 (2020).`, 5 had an author list it misread, and 2 were not found because of the words its title search sent to PubMed. 2 references that 1.2.0 verified are now blocked, each for a first page that differs from the record.
+
+### Altered copies: how often a changed reference still verifies
+
+Each copy changes one thing in a reference that 1.2.0 verified. Both engines read the same 1,034 texts ([gate-altered.jsonl](gate-altered.jsonl)). A miss is a copy that came back `verified`.
+
+| What was changed | Copies | Missed by 1.2.0 | Missed by 22ca3ff |
+| --- | ---: | ---: | ---: |
+| Year | 150 | 2 (1.3%) | 0 |
+| Volume | 147 | 36 (24.5%) | 4 (2.7%) |
+| First page | 140 | 29 (20.7%) | 0 |
+| First author's surname | 149 | 6 (4.0%) | 2 (1.3%) |
+| One word of the title | 150 | 16 (10.7%) | 2 (1.3%) |
+| Authors, title and journal from three papers | 150 | 1 (0.7%) | 0 |
+| Journal name | 148 | 148 (100%) | 148 (100%) |
+
+The second engine missed no copy that 1.2.0 caught. No registry request failed in either run.
+
+The 8 copies that still verify, apart from the journal:
+
+- Volume, 4: the reference writes no page (`Cureus 15(8).`, `PLoS One. 2015;10.`) or an article number the gate does not read (`Europace 2023;25:euad139`, `eNeuro 10:ENEURO.0032-23.2023`), so the volume is not compared.
+- Title word, 2: the title has two content words (`Diabetic cardiomyopathy`), and one was changed. The gate does not see a title that short as a written title.
+- First author, 2: a group name stands where the author was, or the record names only a group.
+
+### What these numbers do not show
+
+- The journal name is not compared. Every copy with another journal's name verified.
+- All 400 references come from 75 articles published in PubMed Central on one day, 2024-03-01, in 59 journals. They are in English and cite papers that PubMed holds. Japanese references, books and papers outside PubMed are not in the set.
+- The collector kept only references whose XML holds the printed punctuation. That left out most references from Frontiers, PLOS and Wolters Kluwer journals, so their house styles are thin in the set.
+- The fixes between the two runs were written after reading this set's failures. The second run's numbers are therefore measured on the data the fixes were made for. A fresh set would give a fairer number, and likely a lower one.
+- The intervals are wide. 0 misses in 150 copies still allows a true miss rate of up to 2.5% (95% Wilson interval), and 378 of 400 gives 91.8% to 96.3%.
+- One run each. PubMed and Crossref change, so a rerun can differ by a few references.
+- The rows of each run are not kept in the repository. A rerun takes about 70 minutes and is not part of CI.

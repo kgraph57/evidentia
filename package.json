@@ -48,6 +48,7 @@
     "test:unit": "npm test",
     "test:live": "npm run build:test && EVIDENTIA_LIVE=1 node --test .tmp-test/test/verify.live.test.js",
     "bench": "node benchmark/run.mjs",
+    "bench:gate": "node benchmark/gate-run.mjs --altered-from benchmark/gate-altered.jsonl",
     "bundle:gate": "npx --yes esbuild src/gate-main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/reference-gate.mjs",
     "prepublishOnly": "npm run build"
   },
