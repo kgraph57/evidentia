@@ -37,18 +37,20 @@ export const DOI = /\b10\.\d{4,9}\/[-._;()/:a-zA-Z0-9<>]+/;
 const PMID = /(?:PMID[:：]?\s*|pubmed\.ncbi\.nlm\.nih\.gov\/)(\d{4,8})(?!\d)/i;
 const PAGE = String.raw`(?<page>[A-Za-z]{0,3}\d+)`;
 const YEAR = String.raw`(?<year>(?:19|20)\d{2})`;
-const VOLUME = String.raw`(?<volume>\d{1,4})`;
+const VOLUME = String.raw`(?<!(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s)(?<volume>\d{1,4})`;
 const ISSUE = String.raw`(?:[(（](?<issue>[^)）]{1,20})[)）])?`;
+const LAST_PAGE = String.raw`(?:\s*[-–]\s*\w+)?`;
 const LOCATORS: RegExp[] = [
   new RegExp(String.raw`\b${YEAR}\b[^;:\d]{0,14}(?:\d{1,2}(?:\s*[-–]\s*\d{1,2})?\s*)?;\s*${VOLUME}\s*${ISSUE}\s*[:：]\s*${PAGE}`),
   new RegExp(String.raw`\b${YEAR}\s*;\s*\((?<issue>\d{1,3})\)\s*[:：]\s*${PAGE}`),
   new RegExp(String.raw`\(${YEAR}[a-z]?(?:,[^)]*)?\)[^]*?,\s*${VOLUME}\s*${ISSUE}\s*,\s*(?:pp?\.?\s*)?${PAGE}(?=\s*[-–.•]|\s*$)`),
-  new RegExp(String.raw`(?<![\d.:])${VOLUME}\s*${ISSUE}\s*[:：]\s*${PAGE}(?:\s*[-–]\s*\w+)?\s*[,，、.]?\s*[(（]?${YEAR}(?!\d)`),
+  new RegExp(String.raw`(?<![\d.:])${VOLUME}\s*${ISSUE}\s*[:：]\s*${PAGE}${LAST_PAGE}\s*[,，、.]?\s*[(（]?${YEAR}(?!\d)`),
+  new RegExp(String.raw`(?<!\d)${VOLUME}\s*${ISSUE},\s*${PAGE}${LAST_PAGE}\.?\s*\(${YEAR}\)\.?\s*$`),
 ];
 
 interface Locator { text: string; year: string; volume?: string; issue?: string; page: string }
 
-/** Year, volume, issue and page, in Vancouver, APA, Cochrane or year-last order. */
+/** Year, volume, issue and page, in Vancouver, APA, Cochrane, year-last or Science order. */
 function locate(raw: string): Locator | null {
   for (const pattern of LOCATORS) {
     const m = raw.match(pattern);

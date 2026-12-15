@@ -179,6 +179,27 @@ test('an APA reference is compared on volume, issue and page', () => {
   assert.deepEqual(compare('Peppard, P. E., et al. (2000). Prospective study of the association between sleep-disordered breathing and hypertension. New England Journal of Medicine, 343(19), 1378–1384.•', rec), ['volume: 343']);
 });
 
+const kindOf = (line: string) => extractReferences(`## References\n- ${line}`)[0]?.kind;
+
+test('Science and Nature style, volume, pages (year), is an article compared on volume and page', () => {
+  const science = 'S. O. Dodonova, F. Zhu, C. Dienemann, J. Taipale, P. Cramer, Nucleosome-bound SOX2 and SOX11 structures elucidate pioneer factor function. Nature 580, 669–672 (2020).';
+  const sox: PaperRecord = { id: 'x', title: 'Nucleosome-bound SOX2 and SOX11 structures elucidate pioneer factor function.', authors: ['Dodonova SO', 'Zhu F', 'Dienemann C', 'Taipale J', 'Cramer P'], years: [2020], volume: '580', issue: '7805', firstPage: '669' };
+  assert.equal(kindOf(science), 'article');
+  assert.deepEqual(compare(science, sox), []);
+  assert.deepEqual(compare(science.replace('580,', '581,'), sox), ['volume: 581']);
+  assert.deepEqual(compare(science.replace('669–', '696–'), sox), ['page: 696']);
+  const withIssue = 'J. Pujols, S. Peña-Díaz, I. Pallarès et al., “ Chemical chaperones as novel drugs for Parkinson\'s disease,” Trends Mol. Med. 26(4), 408–421 (2020).';
+  const chaperones: PaperRecord = { id: 'x', title: "Chemical Chaperones as Novel Drugs for Parkinson's Disease.", authors: ['Pujols J', 'Peña-Díaz S', 'Pallarès I', 'Ventura S'], years: [2020], volume: '26', issue: '4', firstPage: '408' };
+  assert.deepEqual(compare(withIssue, chaperones), []);
+  assert.deepEqual(compare(withIssue.replace('26(4)', '26(5)'), chaperones), ['issue: 5']);
+  const glued = 'Ali, S. S., Zagklis, D., Kornaros, M. & Sun, J. Cobalt oxide nanoparticles as a new strategy for enhancing methane production from anaerobic digestion of noxious aquatic weeds. Bioresour. Technol.368, 128308. (2023).';
+  const cobalt: PaperRecord = { id: 'x', title: 'Cobalt oxide nanoparticles as a new strategy for enhancing methane production from anaerobic digestion of noxious aquatic weeds.', authors: ['Ali SS', 'Zagklis D', 'Kornaros M', 'Sun J'], years: [2023, 2022], volume: '368', firstPage: '128308' };
+  assert.deepEqual(compare(glued, cobalt), []);
+  assert.deepEqual(compare(glued.replace('(2023)', '(2021)'), cobalt), ['year: 2021']);
+  assert.equal(kindOf('World Health Organization. Measles fact sheet. Updated December 5, 2024 (2024).'), 'other');
+  assert.equal(kindOf('National Research Council. Dietary reference intakes, vol. 3, pp. 45–67 (2005).'), 'other');
+});
+
 test('a legacy entry never covers a journal article', () => {
   const text = '## References\n- Russell KF, et al. Glucocorticoids for croup. Cochrane Database Syst Rev. 2011;(1):CD001955.';
   const [ref] = extractReferences(text);
