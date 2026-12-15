@@ -276,6 +276,14 @@ test('four initials, initials before the surname, and a typeset hyphen in a surn
   assert.equal(kindOf('U.S. Food and Drug Administration. Pediatric study plans: guidance for industry. 2020.'), 'other');
 });
 
+test('hyphenated initials written with a full stop are initials, not authors', () => {
+  const apa = 'Lin, J.‐S., Lin, K.‐C., Jiang, W.‐W., & Lee, T.‐T. (2007). An exploration of nursing informatics competency and satisfaction related to network education. Journal of Nursing Research, 15(1), 54–66.';
+  const nursing: PaperRecord = { id: 'x', title: 'An exploration of nursing informatics competency and satisfaction related to network education.', authors: ['Lin JS', 'Lin KC', 'Jiang WW', 'Lee TT'], years: [2007], volume: '15', issue: '1', firstPage: '54' };
+  assert.deepEqual(compare(apa, nursing), []);
+  assert.deepEqual(compare(apa.replace(/‐/g, '-'), nursing), []);
+  assert.deepEqual(compare(apa.replace('Jiang', 'Tanaka'), nursing), ['authors: Tanaka']);
+});
+
 test('a legacy entry never covers a journal article', () => {
   const text = '## References\n- Russell KF, et al. Glucocorticoids for croup. Cochrane Database Syst Rev. 2011;(1):CD001955.';
   const [ref] = extractReferences(text);

@@ -243,7 +243,7 @@ function writtenAuthors(raw: string, title: Span | null): { names: string[]; lea
     .replace(CORPORATE_PHRASE, ' ')
     .replace(/（[^）]*）/g, ' ')
     .split(/,|;|&|、|／|\band\b/)
-    .map((p) => p.replace(/\bet\s+al\b\.?|ほか|他$|\([^)]*\)/gi, ' ').split(/\s+/).filter((w) => w && !/^(?:[A-Z]{1,4}|[A-Z](?:[.-][A-Z])*\.?|(?:[A-Z]\.)+|Jr\.?|Sr\.?|II+|\d+\w*)[.]?$/.test(w)).join(' ').replace(/[.:\s-]+$/, '').trim())
+    .map((p) => p.replace(/\bet\s+al\b\.?|ほか|他$|\([^)]*\)/gi, ' ').split(/\s+/).filter((w) => w && !/^(?:[A-Z]{1,4}|[A-Z](?:\.?[-‐][A-Z]|\.[A-Z])*\.?|(?:[A-Z]\.)+|Jr\.?|Sr\.?|II+|\d+\w*)[.]?$/.test(w)).join(' ').replace(/[.:\s-]+$/, '').trim())
     .filter((p) => /^\p{Lu}|^(?:de|van|von|der|den|la|le|el|al|di|da|dos|ten|te)\s/iu.test(p) && p.length > 1 && p.split(/\s+/).length < 5 && !CORPORATE.test(p));
   return { names, leading: !/最終|責任/.test(source) };
 }
