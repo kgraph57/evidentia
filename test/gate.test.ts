@@ -225,6 +225,20 @@ test('the year after the authors, then volume(issue): pages at the end, is an ar
   assert.equal(kindOf('Smith J (2010) Pediatric emergency medicine, 2nd edn. Elsevier, Philadelphia, pp 45–67'), 'other');
 });
 
+test('the year after the authors, then volume, pages at the end, is an article compared on volume and page', () => {
+  const febs = 'Pylayeva‐Gupta Y, Grabocka E and Bar‐Sagi D (2011) RAS oncogenes: weaving a tumorigenic web. Nat Rev Cancer 11, 761–774.';
+  const ras: PaperRecord = { id: 'x', title: 'RAS oncogenes: weaving a tumorigenic web.', authors: ['Pylayeva-Gupta Y', 'Grabocka E', 'Bar-Sagi D'], years: [2011], volume: '11', issue: '11', firstPage: '761' };
+  assert.equal(kindOf(febs), 'article');
+  assert.deepEqual(compare(febs, ras), []);
+  assert.deepEqual(compare(febs.replace('11, 761', '12, 761'), ras), ['volume: 12']);
+  assert.deepEqual(compare(febs.replace('761–', '716–'), ras), ['page: 716']);
+  const articleNumber = 'Chiappa M, Petrella S, Damia G, Broggini M, Guffanti F and Ricci F (2022) Present and future perspective on PLK1 inhibition in cancer treatment. Front Oncol 12, 903016.';
+  const plk1: PaperRecord = { id: 'x', title: 'Present and Future Perspective on PLK1 Inhibition in Cancer Treatment.', authors: ['Chiappa M', 'Petrella S', 'Damia G', 'Broggini M', 'Guffanti F', 'Ricci F'], years: [2022], volume: '12', firstPage: '903016' };
+  assert.deepEqual(compare(articleNumber, plk1), []);
+  assert.deepEqual(compare(articleNumber.replace('903016', '903061'), plk1), ['page: 903061']);
+  assert.equal(kindOf('World Health Organization (2021) Measles fact sheet. Accessed March 3, 2021.'), 'other');
+});
+
 test('a legacy entry never covers a journal article', () => {
   const text = '## References\n- Russell KF, et al. Glucocorticoids for croup. Cochrane Database Syst Rev. 2011;(1):CD001955.';
   const [ref] = extractReferences(text);
