@@ -10,6 +10,7 @@ All notable changes to Evidentia are documented here. This project adheres to
 
 - **A record without a field no longer clears what another record of the same paper contradicts.** The gate verified a BMJ paper cited with volume 363 because the Crossref record of its DOI has no volume, while the PubMed record says 362. A field that a record lacks is now taken from the other records with the same DOI or PMID, so the mismatch names the volume. A record that has the field still speaks for it, so a final record keeps verifying a year that a stale ahead-of-print record disagrees with.
 - **A word changed late in a subtitle is now caught.** The written subtitle was compared on its first three words, and a title that went on past a comma was taken for a title cut short. The whole written subtitle is now compared, and text that continues with the title's other words is no longer read as a cut.
+- **A short title with a changed word is now caught.** A title under five words was not seen as a written title, so a wrong one went unreported and the author, year and page verified the reference. A reference that writes most of the record's title words has written a title, and a mismatch is reported. A reference that writes no title still verifies on author, year and page.
 
 ## [1.2.0] — 2026-12-15
 

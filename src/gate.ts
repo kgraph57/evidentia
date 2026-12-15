@@ -230,6 +230,14 @@ function writesTitle(raw: string): boolean {
     });
 }
 
+/** Whether the text writes most of a title's content words, which marks a short title that writesTitle does not see. */
+function writesMostOf(raw: string, title: string): boolean {
+  const written = new Set(contentWords(raw));
+  const words = contentWords(title);
+  const hits = words.filter((w) => written.has(w)).length;
+  return hits >= 2 && hits * 2 > words.length;
+}
+
 const CORPORATE = /\b(?:Committee|Subcommittee|Group|Society|Academy|Association|Collaborat\w+|Consortium|Initiative|Network|Organi[sz]ation|Council|Institute|College|Section|Centers?|Panel|Investigators|Foundation|Guidelines?|Report|Statement|Task|Force|Team|Board|Department|Ministry|Federation|League|Union|Nations|Agency)\b|\/|^[A-Z]{2,}(?:[\s-]|$)/;
 const CORPORATE_PHRASE = /(?:(?:\p{Lu}[\p{L}-]*|and|of|for|the)\s+)*\b(?:Centers? for|Committee|Subcommittee|Council|Section|Society|Academy|Association|Task Force|Working Group|Study Group|Collaborat\w+|Consortium)\b[^;.]*/gu;
 
@@ -276,7 +284,7 @@ export function compare(raw: string, rec: PaperRecord): string[] {
     const lead = people[0] ? surname(people[0]) : '';
     const cited = [...raw.matchAll(/(\p{Lu}[\p{L}'’-]+)(?:\s+[A-Z]{1,3})?\s*(?:et al|ら|ほか|&|and\b|,)/gu)].some((m) => squash(m[1]!) === lead);
     const named = cited || names.some((n) => people.some((x) => sameSurname(n, x))) || (lead.length > 3 && normalize(raw).split(' ').includes(lead));
-    if (writesTitle(raw)) problems.push('title');
+    if (writesTitle(raw) || writesMostOf(raw, rec.title)) problems.push('title');
     else if (!named) problems.push('no title or author written');
   }
   if (title && names.length && people.length) {

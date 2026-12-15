@@ -14,6 +14,7 @@ const dayCare: PaperRecord = { id: 'pmid:10954761', doi: '10.1056/nejm2000082434
 const daviesPubmed: PaperRecord = { id: 'pmid:30002074', pmid: '30002074', doi: '10.1136/bmj.k601', title: 'Reading Mendelian randomisation studies: a guide, glossary, and checklist for clinicians.', authors: ['Davies NM', 'Holmes MV', 'Davey Smith G'], years: [2018], volume: '362', firstPage: 'k601' };
 const friston: PaperRecord = { id: 'pmid:10988040', pmid: '10988040', title: 'Nonlinear responses in fMRI: the Balloon model, Volterra kernels, and other hemodynamics.', authors: ['Friston KJ', 'Mechelli A', 'Turner R', 'Price CJ'], years: [2000], volume: '12', issue: '4', firstPage: '466' };
 const parvovirus: PaperRecord = { id: 'pmid:x', title: 'Human parvovirus B19: a review of clinical and epidemiological aspects in Brazil.', authors: ['Garcia RCNC', 'Leon LAA'], years: [2021], volume: '16', issue: '1', firstPage: '37' };
+const amunts: PaperRecord = { id: 'pmid:34822267', pmid: '34822267', title: 'Brain research challenges supercomputing.', authors: ['Amunts K', 'Lippert T'], years: [2021], volume: '374', issue: '6571', firstPage: '1054' };
 const daviesCrossref: PaperRecord = { id: 'doi:10.1136/bmj.k601', doi: '10.1136/bmj.k601', title: 'Reading Mendelian randomisation studies: a guide, glossary, and checklist for clinicians', authors: ['Davies', 'Holmes', 'Davey Smith'], years: [2018], firstPage: 'k601' };
 
 const lookup = (...records: PaperRecord[]): Lookup => ({
@@ -135,6 +136,15 @@ test('a subtitle cut short, or a title cut short before the journal, still verif
   assert.equal((await verify('Friston KJ, Mechelli A, Turner R et al. Nonlinear responses in fMRI: the Balloon model, Volterra kernels. Neuroimage 2000; 12: 466–77.', friston)).status, 'verified');
   assert.equal((await verify('Friston KJ, Mechelli A, Turner R et al. Nonlinear responses in fMRI: the Balloon model, Neuroimage 2000; 12: 466–77.', friston)).status, 'verified');
   assert.equal((await verify('Garcia RCNC, Leon LAA. Human parvovirus B19: a review of clinical and epidemiological aspects. Future Microbiol. 2021;16(1):37-50.', parvovirus)).status, 'verified');
+});
+
+test('a short title with a changed word is caught', async () => {
+  const v = await verify('Amunts K, Lippert T. Brain prevalence challenges supercomputing. Science 2021; 374: 1054–5.', amunts);
+  assert.notEqual(v.status, 'verified');
+});
+
+test('author, year and page still verify a reference that writes no title', async () => {
+  assert.deepEqual(await verify('Amunts K, et al. Science 2021;374:1054.', amunts), { status: 'verified', id: 'pmid:34822267' });
 });
 
 test('a committee as author is not taken for an invented person', () => {
