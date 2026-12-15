@@ -41,7 +41,7 @@ const VOLUME = String.raw`(?<!(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec
 const ISSUE = String.raw`(?:[(（](?<issue>[^)）]{1,20})[)）])?`;
 const LAST_PAGE = String.raw`(?:\s*[-–]\s*\w+)?`;
 const LOCATORS: RegExp[] = [
-  new RegExp(String.raw`\b${YEAR}\b[^;:\d]{0,14}(?:\d{1,2}(?:\s*[-–]\s*\d{1,2})?\s*)?;\s*${VOLUME}\s*${ISSUE}\s*[:：]\s*${PAGE}`),
+  new RegExp(String.raw`\b${YEAR}\b[^;:\d]{0,14}(?:\d{1,2}(?:\s*[-–]\s*\d{1,2})?\s*)?(?:;\s*|:(?=\d))${VOLUME}\s*${ISSUE}\s*[:：]\s*${PAGE}`),
   new RegExp(String.raw`\b${YEAR}\s*;\s*\((?<issue>\d{1,3})\)\s*[:：]\s*${PAGE}`),
   new RegExp(String.raw`\(${YEAR}[a-z]?(?:,[^)]*)?\)[^]*?,\s*${VOLUME}\s*${ISSUE}\s*,\s*(?:pp?\.?\s*)?${PAGE}(?=\s*[-–.•]|\s*$)`),
   new RegExp(String.raw`(?<![\d.:])${VOLUME}\s*${ISSUE}\s*[:：]\s*${PAGE}${LAST_PAGE}\s*[,，、.]?\s*[(（]?${YEAR}(?!\d)`),

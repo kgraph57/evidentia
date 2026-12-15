@@ -239,6 +239,18 @@ test('the year after the authors, then volume, pages at the end, is an article c
   assert.equal(kindOf('World Health Organization (2021) Measles fact sheet. Accessed March 3, 2021.'), 'other');
 });
 
+test('Vancouver with a colon after the year is an article compared on year, volume and page', () => {
+  const colon = 'Deciphering Developmental Disorders Study. Large-scale discovery of novel genetic causes of developmental disorders. Nature. 2015:519(7542):223–228.';
+  const ddd: PaperRecord = { id: 'x', title: 'Large-scale discovery of novel genetic causes of developmental disorders.', authors: ['Deciphering Developmental Disorders Study'], years: [2015, 2014], volume: '519', issue: '7542', firstPage: '223' };
+  assert.equal(kindOf(colon), 'article');
+  assert.deepEqual(compare(colon, ddd), []);
+  assert.deepEqual(compare(colon.replace(':223', ':232'), ddd), ['page: 232']);
+  assert.deepEqual(compare(colon.replace('2015:519', '2015:591'), ddd), ['volume: 591']);
+  const ratio = 'Ono K, Sato T. Outcomes of surgery in 2020: 1:1 propensity matched cohorts. J Surg Res. 2021;12(3):45-50.';
+  const surgery: PaperRecord = { id: 'x', title: 'Outcomes of surgery in 2020: 1:1 propensity matched cohorts.', authors: ['Ono K', 'Sato T'], years: [2021], volume: '12', issue: '3', firstPage: '45' };
+  assert.deepEqual(compare(ratio, surgery), []);
+});
+
 test('a legacy entry never covers a journal article', () => {
   const text = '## References\n- Russell KF, et al. Glucocorticoids for croup. Cochrane Database Syst Rev. 2011;(1):CD001955.';
   const [ref] = extractReferences(text);
