@@ -192,14 +192,16 @@ function locateTitle(raw: string, title: string): Span | null {
 
 function titleMatches(raw: string, title: string): Span | null {
   const full = locateTitle(raw, title);
-  if (full && full.coverage >= 0.8 && full.missing.every((w) => SMALL.has(w)) && inserted(raw, full, title)) return full;
+  if (full && full.coverage >= 0.8 && full.missing.every((w) => SMALL.has(w)) && inserted(raw, full, title) && !/^\s+(?!https?:|doi\b)[a-z]/.test(raw.slice(full.end))) return full;
   const main = title.split(/[:：?？.]\s/)[0]!;
   if (main !== title && normalize(main).split(' ').length >= 4) {
     const short = locateTitle(raw, main);
     if (short && short.coverage >= 0.99) {
-      const after = raw.slice(short.end).match(/^\s*[:：]\s*([^.]{12,})/)?.[1];
+      const after = raw.slice(short.end).match(/^\s*([:：.?？])\s*([^.]{12,})/);
       const rest = contentWords(title.slice(main.length));
-      if (!after || contentWords(after).slice(0, rest.length).every((w, i) => w === rest[i])) return short;
+      const written = after ? contentWords(after[2]!) : [];
+      const journalNext = after && /[.?？]/.test(after[1]!) && !written.some((w) => rest.includes(w));
+      if (!after || journalNext || written.slice(0, rest.length).every((w, i) => w === rest[i])) return short;
     }
   }
   return openingOf(raw, title);
@@ -247,7 +249,7 @@ function writesMostOf(raw: string, title: string): boolean {
 }
 
 const CORPORATE = /\b(?:Committee|Subcommittee|Group|Society|Academy|Association|Collaborat\w+|Consortium|Initiative|Network|Organi[sz]ation|Council|Institute|College|Section|Centers?|Panel|Investigators|Registry|Project|Foundation|Guidelines?|Report|Statement|Task|Force|Team|Board|Department|Ministry|Federation|League|Union|Nations|Agency)\b|\/|^[A-Z]{2,}(?:[\s-]|$)/;
-const CORPORATE_PHRASE = /(?:(?:\p{Lu}[\p{L}-]*|and|of|for|the)\s+)*\b(?:Centers? for|Committee|Subcommittee|Council|Section|Society|Academy|Association|Task Force|Working Group|Study Group|Collaborat\w+|Consortium)\b[^;.]*/gu;
+const CORPORATE_PHRASE = /(?:(?:\p{Lu}[\p{L}-]*|and|of|for|the)\s+)*\b(?:Centers? for|Committee|Subcommittee|Council|Section|Society|Academy|Association|Task Force|Working Group|Study Group|Collaborat\w+|Consortium)\b[^;.,]*/gu;
 
 /** Surnames as written before the title, or after an explicit author label. The last `tail` follow an APA ellipsis and end the author list. */
 function writtenAuthors(raw: string, title: Span | null): { names: string[]; tail: number; leading: boolean } {
@@ -325,6 +327,7 @@ export function compare(raw: string, rec: PaperRecord): string[] {
   const placed = locator && rec.years.length && (rec.firstPage || (rec.volume && locator.volume));
   const identified = (doi && rec.doi) || (pmid && rec.pmid);
   if (!title && !placed && !identified && !problems.length) problems.push('only the author matches');
+  if (title && names.length && !people.length && !placed && !identified && !problems.length) problems.push('the record has no author or page to compare');
   return problems;
 }
 

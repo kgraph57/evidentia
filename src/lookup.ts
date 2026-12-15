@@ -15,6 +15,9 @@ const yearsIn = (...dates: Array<string | undefined>): number[] => [...new Set(d
 const UNINDEXED = new Set('about again almost also although always among another because been before being between both could does done during each either enough especially found from further have having here however into itself just made mainly make might most mostly must nearly neither obtained often overall perhaps quite rather really regarding seem seen several should show showed shown shows significantly since some such than that their theirs them then there therefore these they this those through thus upon various very were what when which while with within without would'.split(' '));
 const YEAR_BREAK = '\u0001';
 
+/** Crossref holds some family names in capitals, which the gate would read as an acronym. */
+const personal = (family: string): string => (/^[\p{Lu}\s'’-]{2,}$/u.test(family) ? family.toLowerCase().replace(/(^|[\s'’-])\p{Ll}/gu, (c) => c.toUpperCase()) : family);
+
 type Pace = <T>(fn: () => Promise<T>) => Promise<T>;
 
 /** Space out request starts. NCBI allows 3 per second without a key. */
@@ -108,7 +111,7 @@ export function createLookup(fetchImpl: typeof fetch = fetch, retryMs = 1500): S
       id: `doi:${String(w.DOI).toLowerCase()}`,
       doi: String(w.DOI).toLowerCase(),
       title: plain(sub && !normalize(title).includes(normalize(sub)) ? `${title}: ${sub}` : title),
-      authors: (w.author ?? []).map((a: any) => a.family ?? a.name ?? a.literal).filter(Boolean).map(plain),
+      authors: (w.author ?? []).map((a: any) => (a.family ? personal(a.family) : a.name ?? a.literal)).filter(Boolean).map(plain),
       years: [...new Set(years)],
       volume: w.volume || undefined,
       issue: w.issue || undefined,

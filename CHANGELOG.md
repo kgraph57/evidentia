@@ -20,6 +20,10 @@ All notable changes to Evidentia are documented here. This project adheres to
 - A first page written as `206.e1` is read whole, and `The` at the start of a title after `et al.` is no longer read as an author.
 - A title word written in two parts (`atp D` for `atpD`), or two title words written as one (`healthcare` for `health care`), no longer makes the title a mismatch.
 - A reference-list entry longer than 900 characters is compared whole. It was cut to a window around its pages, so a long author list lost its first author and was reported as `first author`. The key of such an entry changes, so run `gate --update` once.
+- **A record that shares only the start of a title is no longer taken for the paper.** `Malignant glomus tumor of the kidney` was verified by a dictionary entry titled `Malignant Glomus Tumor` with the same year. A written title that runs on past the record's title is now a different title, and a record with no person and no page cannot vouch for a reference that names its authors.
+- **The second sentence of a title is compared.** `Epidural anesthesia and analgesia. Their role in postoperative outcome.` verified with a word of the second sentence changed.
+- **People written after a group name are compared.** A group name used to swallow the rest of the author list up to the full stop, so the names after it were never checked.
+- **A family name that Crossref holds in capitals is read as a person.** `OH` was taken for an acronym, so the Crossref record of a paper vouched for any first author.
 
 ## [1.2.0] — 2026-12-15
 

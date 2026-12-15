@@ -450,3 +450,29 @@ test('a title word written in two parts, or two title words written as one, stil
   assert.equal((await verify('Smith J, Jones L. Barriers to healthcare access among older adults in rural areas. J Rural Health. 2019;12(3):45-52.', care)).status, 'verified');
   assert.notEqual((await verify('Smith J, Jones L. Barriers to dental access among older adults in rural areas. J Rural Health. 2019;12(3):45-52.', care)).status, 'verified');
 });
+
+test('a record whose title is only the start of the written title is another work', async () => {
+  const definition: PaperRecord = { id: 'doi:10.32388/34zlln', doi: '10.32388/34zlln', title: 'Malignant Glomus Tumor', authors: ['National Cancer Institute'], years: [2020] };
+  assert.notEqual((await verify('Lu YY, Wang RC, Wang HY. Malignant glomus tumor of the kidney. Am. J. Med. Sci. 2020;353(3):310.', definition)).status, 'verified');
+  const hematuria: PaperRecord = { id: 'pmid:3', pmid: '3', title: 'Hematuria in Adults.', authors: ['Ingelfinger JR'], years: [2021], volume: '385', issue: '2', firstPage: '153' };
+  assert.notEqual((await verify('Ingelfinger JR. Hematuria in adults and children. N Engl J Med. 2021;385(2):153-163.', hematuria)).status, 'verified');
+  assert.equal((await verify('Ingelfinger JR. Hematuria in adults: a clinical review. N Engl J Med. 2021;385(2):153-163.', hematuria)).status, 'verified');
+});
+
+test('a record with no person and no page cannot vouch for a reference that names its authors', async () => {
+  const bare: PaperRecord = { id: 'doi:10.1/x', doi: '10.1/x', title: 'Pediatric abdominal pain', authors: [], years: [2015] };
+  assert.notEqual((await verify('Smith J, Jones K. Pediatric abdominal pain. J Pediatr. 2015;10(2):100-5.', bare)).status, 'verified');
+});
+
+test('a second sentence of the title is compared, and a title that stops after its first sentence still verifies', async () => {
+  const epidural: PaperRecord = { id: 'pmid:7793661', pmid: '7793661', title: 'Epidural anesthesia and analgesia. Their role in postoperative outcome.', authors: ['Liu S', 'Carpenter RL', 'Neal JM'], years: [1995], volume: '82', issue: '6', firstPage: '1474' };
+  assert.equal((await verify('Liu S, Carpenter RL, Neal JM. Epidural anesthesia and analgesia. Their role in postoperative outcome. Anesthesiology. 1995;82(6):1474–506.', epidural)).status, 'verified');
+  assert.notEqual((await verify('Liu S, Carpenter RL, Neal JM. Epidural anesthesia and analgesia. Their role in hydrochloride outcome. Anesthesiology. 1995;82(6):1474–506.', epidural)).status, 'verified');
+  assert.equal((await verify('Liu S, Carpenter RL, Neal JM. Epidural anesthesia and analgesia. Journal of Clinical Anesthesia Practice. 1995;82(6):1474–506.', epidural)).status, 'verified');
+});
+
+test('people written after a group name are still compared with the record', async () => {
+  const tell: PaperRecord = { id: 'pmid:26179648', pmid: '26179648', title: 'Adherence to guidelines on antibiotic treatment for respiratory tract infections in various categories of physicians: a retrospective cross-sectional study of data from electronic patient records.', authors: ['Tell D', 'Engström S', 'Mölstad S'], years: [2015], volume: '5', issue: '7', firstPage: 'e008096' };
+  assert.equal((await verify('Tell D, Engstrom S, Molstad S. Adherence to guidelines on antibiotic treatment for respiratory tract infections in various categories of physicians: a retrospective cross-sectional study of data from electronic patient records. BMJ Open. 2015;5(7):e008096.', tell)).status, 'verified');
+  assert.notEqual((await verify('GBD 2017 Stomach Cancer Collaborators, Engstrom S, Molstad S. Adherence to guidelines on antibiotic treatment for respiratory tract infections in various categories of physicians: a retrospective cross-sectional study of data from electronic patient records. BMJ Open. 2015;5(7):e008096.', tell)).status, 'verified');
+});
