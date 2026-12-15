@@ -138,6 +138,12 @@ test('a subtitle cut short, or a title cut short before the journal, still verif
   assert.equal((await verify('Garcia RCNC, Leon LAA. Human parvovirus B19: a review of clinical and epidemiological aspects. Future Microbiol. 2021;16(1):37-50.', parvovirus)).status, 'verified');
 });
 
+test('a title cut short at a full stop verifies even when the journal shares a word with the rest of the title', async () => {
+  const aspirin: PaperRecord = { id: 'pmid:y', title: 'Effect of aspirin on cardiovascular events and bleeding in the healthy elderly patients with diabetes mellitus.', authors: ['Zhang C', 'Sun A'], years: [2010], volume: '87', issue: '2', firstPage: '211' };
+  assert.equal((await verify('Zhang C, Sun A. Effect of aspirin on cardiovascular events and bleeding in the healthy elderly. Diabetes Care. 2010;87(2):211-218.', aspirin)).status, 'verified');
+  assert.notEqual((await verify('Zhang C, Sun A. Effect of aspirin on cardiovascular events and bleeding in the healthy elderly, adults with diabetes insipidus. Diabetes Care. 2010;87(2):211-218.', aspirin)).status, 'verified');
+});
+
 test('a short title with a changed word is caught', async () => {
   const v = await verify('Amunts K, Lippert T. Brain prevalence challenges supercomputing. Science 2021; 374: 1054–5.', amunts);
   assert.notEqual(v.status, 'verified');
