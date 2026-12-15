@@ -8,8 +8,6 @@
 
 **Site:** [https://kgraph57.github.io/evidentia/](https://kgraph57.github.io/evidentia/)
 
-The `evidentia` command verifies every citation in a piece of medical writing against **CrossRef, PubMed, OpenAlex, arXiv, and ClinicalTrials.gov** and grades each one in a 4-tier classification. The companion agent skill starts with a **claim ledger**, then runs four named loops (engine, semantic, adversarial, correction) before any A–F score. Built by a board-certified pediatrician.
-
 <img src="assets/demo.svg" alt="Evidentia flagging 3 of 4 citations in an AI-generated medical answer as fabricated or mismatched" width="760">
 
 [![npm](https://img.shields.io/npm/v/evidentia?color=cb3837&logo=npm)](https://www.npmjs.com/package/evidentia)
@@ -20,8 +18,6 @@ The `evidentia` command verifies every citation in a piece of medical writing ag
 
 [![English](https://img.shields.io/badge/README-English-1f6feb?style=for-the-badge)](README.md) [![日本語](https://img.shields.io/badge/README-日本語-d97757?style=for-the-badge)](README.ja.md)
 
-📖 日本語で読む方は **[日本語版 README → README.ja.md](README.ja.md)** へ
-
 </div>
 
 ---
@@ -30,253 +26,172 @@ The `evidentia` command verifies every citation in a piece of medical writing ag
 >
 > A fabricated DOI looks exactly like a real one. Evidentia is the open-source tool that resolves each one and tells you which is which.
 
-> ⚕️ **Scope:** Evidentia is a pre-publication aid for **writers, editors, and researchers — not clinical decision support.** It does not diagnose, treat, or replace professional medical judgment.
+**Scope.** Evidentia is a pre-publication aid for writers, editors and researchers. It is not clinical decision support. It does not diagnose, treat, or replace professional medical judgment.
 
-## 30-second start
+## What it does
 
-Homepage: [https://kgraph57.github.io/evidentia/](https://kgraph57.github.io/evidentia/)
+Evidentia checks the references in medical writing against public registries. It has three commands, an MCP server and an agent skill. The commands use no language model and need no API key.
 
-**As a command-line tool** (no install, no API key):
+| Command | What it does | Where it stops |
+| --- | --- | --- |
+| `evidentia check` | Looks up each DOI, PMID, arXiv ID and NCT number in CrossRef, OpenAlex, PubMed, arXiv and ClinicalTrials.gov, and puts each citation in one of 4 tiers. | It compares only the title, the year and the first author. A book, a guideline or a reference it cannot look up goes to Tier 2 for a person. |
+| `evidentia gate` | Keeps a ledger of proven references and exits 1 when a reference has no entry. `--update` compares title, all authors, year, volume, issue, first page, DOI and PMID with PubMed, doi.org and Crossref, and flags papers that PubMed marks as retracted. `evidentia confirm` records a source a person opened. | It does not look up books, guidelines or web pages. A person opens them and records them with `confirm`. |
+| `evidentia claims` | Puts each sentence that cites a verified reference beside the abstract of that paper, and lists the numbers in the sentence that the abstract does not contain. | It does not judge whether the sentence is right. A person or an agent reads each pair. |
+
+The `medical-fact-check` skill runs `gate` and `claims` inside a 10-step check and reports an A to F score with a KILL, MAJOR, MINOR or PASS verdict.
+
+## Install
+
+`check` and the MCP server are in the npm release (1.1.2). `gate`, `confirm` and `claims` are not on npm yet. Run them from a clone:
 
 ```bash
-npx evidentia check your-article.md
+git clone https://github.com/kgraph57/evidentia.git
+cd evidentia
+npm ci
+npm run build
 ```
 
-**As an agent skill** (claim ledger + four verification loops; works because `SKILL.md` is at `skills/medical-fact-check/SKILL.md`):
+Every command below runs from the root of that clone.
+
+**MCP server.** The server has one tool, `verify_citations(text)`. It runs `check` and returns the report as Markdown or JSON.
+
+```bash
+claude mcp add evidentia -- npx -y -p evidentia evidentia-mcp
+```
+
+**Agent skill.** `skills/medical-fact-check/SKILL.md` follows the [Agent Skills](https://code.claude.com/docs/en/skills) format.
 
 ```bash
 npx skills add kgraph57/evidentia
 ```
 
-**As a Claude Code plugin**:
+**Claude Code plugin.**
 
 ```bash
 /plugin marketplace add kgraph57/evidentia
 /plugin install evidentia@evidentia
 ```
 
-Then just say: *"Fact-check this article"* / *「この記事をファクトチェックして」*.
-
-**As a Codex Desktop plugin**:
+**Codex Desktop plugin.**
 
 ```text
 Marketplace source: https://github.com/kgraph57/evidentia.git
 Plugin: evidentia
 ```
 
-## What it catches
+## Check identifiers with `check`
 
-Here is Evidentia run on a real AI-generated answer about vitamin D and childhood infections — four citations, formatted perfectly, all plausible:
+This is `check` on an AI-generated answer about vitamin D and childhood infections. It has four citations.
 
 ```text
 $ npx evidentia check examples/inputs/ai-generated-answer.md
-
 Evidentia: 4 citations — 1 verified, 1 mismatch, 2 hallucinated (75.0% fabrication rate)
-  [OK ] doi:10.1136/bmj.i6583       — Paper exists and the cited metadata matches the registry record.
-  [HAL] doi:10.1056/nejmoa2105512   — DOI does not resolve in CrossRef or OpenAlex, and no matching paper was found.
-  [HAL] pmid:18768876               — Identifier resolves to a different paper ("Trafficking of antigen-specific
-                                       CD8+ T lymphocytes…") than the one cited.
+  [OK ] doi:10.1136/bmj.i6583 — Paper exists and the cited metadata matches the registry record. Context not checked (run the Evidentia skill for semantic review).
+  [HAL] doi:10.1056/nejmoa2105512 — DOI 10.1056/nejmoa2105512 does not resolve in CrossRef or OpenAlex, and no matching paper was found.
+  [HAL] pmid:18768876 — Identifier resolves to a different paper ("Trafficking of antigen-specific CD8+ T lymphocytes to mucosal surfaces following intramuscular vaccination.") than the one cited.
   [MIS] doi:10.1002/14651858.cd012734 — Paper exists, but cited metadata disagrees with the record (year).
 ```
 
-One citation was real. One DOI was invented. One PMID pointed to an unrelated paper. One had the wrong year. **A human reviewer would have to check all four by hand.** Evidentia did it in seconds. See the [full engine report](examples/reports/ai-generated-answer.report.md). The skill pipeline on this same file — claim ledger → semantic → adversarial **KILL** — is walked in [examples/case-studies/vitamin-d-adversarial.md](examples/case-studies/vitamin-d-adversarial.md).
+One citation is correct. One DOI does not exist. One PMID opens an unrelated paper. One citation has the wrong year. The saved Markdown report is [examples/reports/ai-generated-answer.report.md](examples/reports/ai-generated-answer.report.md).
 
-> This is a deliberately tough example. Most carefully written articles score far lower — Evidentia's value is catching the handful that slip through, every time, without fatigue.
+| Tier | Label | When `check` gives it |
+| :---: | --- | --- |
+| 1 | Verified | The identifier resolves, and the cited title, year and first author agree with the record. A registered NCT number is Tier 1. Tier 1 says nothing about how the paper is used. |
+| 2 | Content review needed | The source is not in a registry (a book with an ISBN, a guideline, a title that is not found or matches only loosely), a registry did not answer, `--offline` is set, or the citation has nothing to look up. |
+| 3 | Bibliographic mismatch | The DOI or PMID does not resolve but a paper with the cited title exists, or the year differs by more than 1, or the record's authors do not include the cited first author. |
+| 4 | Hallucination | The DOI, PMID, NCT number or arXiv ID resolves to nothing and no paper with the cited title is found, or the identifier resolves to a clearly different paper. |
 
-## The 4-tier classification
+`--fail-on-fabrication` exits 1 when any citation is Tier 3 or Tier 4. `--format json` adds `lookupVerified` and `resolverOutcomes` to each citation, so an agent can see which registry answered and how. Run `npx evidentia --help` for every option.
 
-Most "citation checkers" stop at *"could not verify."* Evidentia keeps going — it resolves the identifier and tells you **why** a citation is suspect:
+## Block unproven references with `gate`
 
-| Tier | Verdict | Meaning |
-|:----:|---------|---------|
-| ✅ **1** | **Verified** | The paper exists and the cited title/authors/year/journal match the registry record. |
-| ⚠️ **3** | **Bibliographic mismatch** | A real paper exists, but the DOI/PMID is wrong, or the metadata disagrees (a real source cited carelessly — or a fabricated identifier bolted onto a real title). |
-| ❌ **4** | **Hallucination** | The identifier resolves to nothing, or resolves to a *completely different* paper. This is the signature of AI-generated text. |
-| 🔍 **2** | **Content review needed** | The paper is real, but whether it's used *in the right context* needs a human or an LLM. Handled by the Evidentia skill, below. |
+The gate reads the reference lists in Markdown, MDX and JSON files. Without `--update` it reads only the ledger and makes no network call. The ledger is a JSON file that maps each reference to the record that proved it.
 
-## Two layers: deterministic engine + LLM appraisal
+```text
+$ node dist/cli.js gate 'skills/medical-fact-check/tests/seeded-errors/corpus/*.md' --ledger references.json --update
+2 files, 3 references, 2 without proof
 
-Evidentia is deliberately split into a part a computer can do perfectly and a part that needs judgment:
+✗ skills/medical-fact-check/tests/seeded-errors/corpus/kodomo-no-hatsunetsu.md  [034d2ebcc894aab8]
+  Murata S, Okasora K, Tanabe T, et al. Acetaminophen and Febrile Seizure Recurrences During the Same Fever Episode. Pediatrics. 2016;138(5):e20161009. doi:10.1542/peds.2018-1009
+  mismatch: year: 2016 / volume: 138
+  registry: Murata S, Okasora K, Tanabe T, et al. Acetaminophen and Febrile Seizure Recurrences During the Same Fever Episode. Pediatrics. 2018;142(5). doi:10.1542/peds.2018-1009 PMID 30297499
 
-**1. The engine (CLI + MCP server)** — pure, deterministic citation verification. No API key, no LLM, no hallucination of its own. It answers one question with certainty: *does this cited paper actually exist, and does the identifier point to it?* Use it in a terminal, in CI, or as an MCP tool inside any agent.
-
-**2. The skill (Claude Code)** — wraps the engine in a **claim ledger** and four named loops: engine, semantic honesty, adversarial red-team, correction (cap 3). The 15-criteria rubric is one pass *inside* that pipeline, not the product. Verdicts are **KILL / MAJOR / MINOR / PASS**. KILL or MAJOR cannot ship as A. This is the "is it used honestly?" layer the engine can't do alone.
-
-You can use either on its own. Together they cover citation *existence* (deterministic) and citation *honesty* (appraisal).
-
-## How the skill verifies
-
-The engine answers existence. The skill answers honesty. It does not start by scoring 15 boxes.
-
-**Claim ledger first.** Extract every testable claim and its attached citation *before* any lookup. Headlines count. See [`templates/claim-ledger.md`](skills/medical-fact-check/templates/claim-ledger.md).
-
-**Four named loops** (each has a stop condition — full rules in [`skills/medical-fact-check/SKILL.md`](skills/medical-fact-check/SKILL.md)):
-
-1. **Engine** — `evidentia gate`. It compares title, all authors, journal, year, volume and pages with the registries. If a registry does not answer, run it once more; then mark the reference `unchecked`, never a guessed fabrication. The gate is ground truth for existence. Never call a `not-found` reference (T4) "probably real."
-2. **Semantic** — read the abstract for each verified reference (T1) and put the sentence beside the source. Each disagreement is `wrong-number`, `wrong-study`, `not-supported` or `overstated`. Do **not** use this loop to upgrade a T3 or T4.
-3. **Adversarial** — five lenses + a 10-line checklist. Verdict: **KILL / MAJOR / MINOR / PASS**. Max 3 passes. Re-enter from the engine, not from scoring.
-4. **Correction** — if the author revises, re-run engine → semantic → adversarial. Cap 3, then stop and report what is still open.
-
-**KILL or MAJOR cannot ship as A.** A **KILL** (any T4 presented as real, or advice that could cause harm if followed) forces overall score ≤ D — **F** if fabrication. That is the system working, not a failure of the tool.
-
-For a collection (a site, a series, a course), the skill also compares the documents with each other, because two articles can each pass alone and contradict each other.
-
-Worked example: [vitamin D — claim ledger → engine → semantic → KILL](examples/case-studies/vitamin-d-adversarial.md) on the committed four-citation demo.
-
-```mermaid
-flowchart TD
-  A[Acquire content] --> B[Extract claim ledger]
-  B --> C[Run evidentia engine]
-  C --> D[Semantic honesty check]
-  D --> E[15-criteria appraisal]
-  E --> F[Adversarial red-team]
-  F --> G[Score plus report]
-  G --> H{User revises?}
-  H -->|yes: max 3| C
-  H -->|no or cap| I[Stop]
+✗ skills/medical-fact-check/tests/seeded-errors/corpus/kodomo-no-hatsunetsu.md  [a75d7640761f95fc]
+  Tanaka H, Morishita K, Endo R. Early antipyretic use and hospitalization in febrile children: a nationwide cohort study. J Pediatr Infect Dis Jpn. 2021;33(4):211-9. doi:10.1016/j.jpidj.2021.03.017
+  not-found: DOI 10.1016/j.jpidj.2021.03.017 is not registered
 ```
 
-<details>
-<summary><b>The 15 criteria</b> (one pass inside the pipeline, not the product)</summary>
+The gate recorded the first reference as verified and printed the two it could not prove. Each failure is `mismatch` (with the registry record), `not-found`, `retracted`, `needs-person` or `unavailable`. A book, a guideline or a web page is `needs-person`. After a person opens it, `evidentia confirm <key> --ledger <file> --source <url> --by <name>` records it. Run `node dist/cli.js gate --help` for every option.
 
-1. Evidence level & study design
-2. Citation & source accuracy *(powered by the engine above)*
-3. Statistical interpretation
-4. Causation vs. correlation
-5. Bias & conflicts of interest
-6. Exaggeration & overclaiming
-7. Target population fit
-8. Temporal validity
-9. Jargon–readability balance
-10. Ethical considerations
-11. Logical consistency
-12. Images & figures
-13. Alternative explanations
-14. Clinical relevance
-15. Information completeness
+## Read each sentence beside its source with `claims`
 
-Each item is rated **Excellent / Good / Fair / Poor**, aggregated into an overall **A–F** score with a **public-health risk level** (LOW / MEDIUM / HIGH) — then gated by the adversarial verdict. See [`skills/medical-fact-check/SKILL.md`](skills/medical-fact-check/SKILL.md).
-</details>
+`claims` uses the same ledger. Without `--ledger` it verifies each reference again. The abstract comes from PubMed, Europe PMC, OpenAlex or Crossref, in that order. A reference that is not verified gets no abstract.
 
-## Use it as an MCP tool
+The article below is a test fixture with planted errors. Its sentence says that antipyretics halved the recurrence of febrile seizures. The abstract says there was no significant difference. This output is trimmed to the lines that matter.
 
-Give any agent the ability to verify citations:
-
-```bash
-claude mcp add evidentia -- npx -y evidentia-mcp
+```text
+$ node dist/cli.js claims skills/medical-fact-check/tests/seeded-errors/corpus/kodomo-no-hatsunetsu.md --ledger references.json
+── skills/medical-fact-check/tests/seeded-errors/corpus/kodomo-no-hatsunetsu.md [4f5a5ee376a61502] paired pmid:23702315
+Sentence 1: ランダム化比較試験を集めたメタ解析では、解熱薬を使った子は、その後1〜2年の熱性けいれんの再発が半分に減りました[1]。
+  Numbers not in the abstract: none
+Abstract (pubmed, https://pubmed.ncbi.nlm.nih.gov/23702315/):
+  RESULTS: ... No statistically significant difference was found between the antipyretics and the placebo groups in the recurrence rate of febrile seizures (OR 0.9, 95% CI: 0.57-1.43).
+  CONCLUSION: Antipyretics were ineffective in reducing the recurrence of febrile seizures.
 ```
 
-The server exposes one tool, `verify_citations(text)`, returning the tiered report as Markdown or JSON. JSON responses include both the public 4-tier verdict and a machine-readable `lookupVerified` / `resolverOutcomes` trace for agents and CI.
+The number screen found nothing, because the only numbers in the sentence, 1 and 2, are also in the abstract. Only a reader of the pair sees the contradiction.
+
+## The agent skill
+
+[`skills/medical-fact-check/SKILL.md`](skills/medical-fact-check/SKILL.md) is a check for an agent that did not write the content. It has 10 steps.
+
+1. Read the content. Note the media type, the audience and the public health risk.
+2. List every checkable claim in [the claim table](skills/medical-fact-check/templates/claim-ledger.md) before any lookup.
+3. Screen every number for its order of magnitude.
+4. Run `evidentia gate --update` and act on each verdict. Search by hand before you call a `not-found` reference fabricated.
+5. Run `evidentia claims` and compare each claim with its source. Each disagreement is `wrong-number`, `wrong-study`, `not-supported`, `overstated` or `uncertain`.
+6. For a site, a series or a course, compare the documents with each other.
+7. Rate the [15 criteria](skills/medical-fact-check/references/checklist.md) and give a score from A to F.
+8. Red-team the content with [the adversarial review](skills/medical-fact-check/references/adversarial-review.md). The verdict is KILL, MAJOR, MINOR or PASS. KILL caps the score at D, and MAJOR rules out A.
+9. Write the report from [the report template](skills/medical-fact-check/templates/report-template.md).
+10. After fixes, run again from step 4. Stop after 3 rounds and report what is still open.
+
+The seeded-error test in [`skills/medical-fact-check/tests/seeded-errors/`](skills/medical-fact-check/tests/seeded-errors/) holds the article above, with 8 planted errors and the expected findings.
 
 ## Use it in CI
 
-Block a pull request that introduces a fabricated citation. Drop [`.github/workflows/evidentia.yml`](examples/ci/evidentia.yml) into any medical-content repo:
+[`examples/ci/evidentia.yml`](examples/ci/evidentia.yml) is an example GitHub Actions workflow. It runs `check --fail-on-fabrication` on the Markdown files that a pull request changes. Copy it to `.github/workflows/` in your content repository.
 
-```yaml
-- run: npx evidentia check content/**/*.md --fail-on-fabrication
-```
+## Benchmark
 
-`--fail-on-fabrication` exits non-zero if any citation is a mismatch or hallucination.
+[`benchmark/cases.jsonl`](benchmark/cases.jsonl) holds 22 citations with known tiers. On 2026-12-15, `check` gave the expected tier for all 22 ([benchmark/RESULTS.md](benchmark/RESULTS.md)). Every case carries a DOI, PMID, arXiv ID, NCT number or ISBN, so the set says nothing about references with only a title and authors. 22 cases are too few to give a false-alarm rate. The set does not measure `gate` or `claims`.
 
-## Works with your agent
+## Limits
 
-The skill follows the open [Agent Skills](https://code.claude.com/docs/en/skills) `SKILL.md` standard, so it loads in Claude Code today and in any agent that adopts the format. The engine is a plain npm package and an MCP server — usable from Claude Code, Codex CLI, Cursor, or your own scripts.
-
-## Install
-
-### CLI
-
-```bash
-# one-off, no install
-npx evidentia check article.md
-
-# or install globally
-npm install -g evidentia
-evidentia check article.md --format md --out report.md
-```
-
-```text
-evidentia check <file|url|->   Verify citations in a file, web page, or stdin
-  --format <md|text|json>      Output format (default: text)
-  --out <file>                 Write the report to a file
-  --mailto <email>             Contact email for the CrossRef/OpenAlex polite pool
-  --cache <file>               Reuse registry HTTP responses from a local JSON cache
-  --fail-on-fabrication        Exit 1 if any citation is mismatch/hallucination (CI)
-  --offline                    Extraction only, no network
-```
-
-### Agent skill
-
-```bash
-npx skills add kgraph57/evidentia
-```
-
-Works because `SKILL.md` is at `skills/medical-fact-check/SKILL.md`.
-
-### Claude Code plugin
-
-```bash
-/plugin marketplace add kgraph57/evidentia
-/plugin install evidentia@evidentia
-```
-
-Or copy the skill manually:
-
-```bash
-git clone https://github.com/kgraph57/evidentia.git
-cp -r evidentia/skills/medical-fact-check ~/.claude/skills/
-```
-
-## How verification works
-
-<div align="center"><img src="assets/flow.svg" alt="Flow: article.md to extract identifiers to resolve against CrossRef, PubMed, OpenAlex, arXiv, and ClinicalTrials.gov, fanning out to the four verdicts — verified, bibliographic mismatch, hallucination, content review" width="900"></div>
-
-For each citation, Evidentia extracts every identifier (DOI, PMID, arXiv, **NCT trial ID, ISBN**) and any nearby title/author/year, then:
-
-1. **Resolves the DOI** against CrossRef, falling back to OpenAlex.
-2. **Resolves the PMID** against PubMed E-utilities.
-3. **Resolves arXiv IDs** against the arXiv API.
-4. **Resolves NCT trial IDs** against ClinicalTrials.gov.
-5. If the identifier doesn't resolve, **searches by title** in OpenAlex — this is how it distinguishes *"real paper, wrong DOI"* (Tier 3) from *"this paper does not exist"* (Tier 4).
-6. **Compares** the cited title/authors/year against the registry record to catch an identifier that silently points to a different paper.
-
-Each JSON citation also includes `lookupVerified` (`true`, `false`, or `unresolvable`) and `resolverOutcomes` (`matched`, `unmatched`, `unreachable`, or `skipped`, with whether the lookup was keyed by an identifier or a title). This keeps agent workflows auditable without changing the human-facing 4-tier verdict.
-
-It is deliberately careful about **what it does *not* flag**: a book (ISBN), a clinical guideline, or any source that isn't indexed in these registries is marked *"Content review needed"* (Tier 2), never *"hallucination"* — only a failing DOI/PMID/arXiv/NCT identifier (which is *supposed* to resolve) earns a fabrication verdict. Identifier-less entries in a reference list are surfaced for review rather than silently skipped.
-
-All registries are free and keyless. Pass `--mailto` to join the faster "polite pool."
-
-## Examples
-
-| Input | Result |
-|-------|--------|
-| [AI-generated answer](examples/inputs/ai-generated-answer.md) (real + fabricated mix) | [75% fabrication rate](examples/reports/ai-generated-answer.report.md) |
-| [Vitamin D adversarial walkthrough](examples/case-studies/vitamin-d-adversarial.md) (skill pipeline on the same file) | **KILL**, score **F** — two T4 presented as real |
-| [Clean reference list](examples/inputs/clean-references.md) (all real) | [0% — all verified](examples/reports/clean-references.report.md) |
-
-## Limitations
-
-- The **engine** verifies citation *existence and bibliographic accuracy* — not whether a real paper is summarized correctly. That semantic check is the skill's job (Tier 2), and even then it relies on what's publicly indexed (abstracts, open-access full text, metadata).
-- This is **decision support for writers, editors, and researchers — not clinical decision support.** It does not diagnose, treat, or replace professional medical judgment.
-- Very new papers may not yet be indexed, which can surface as a false "unverified." Re-run later, or pass `--mailto` for the freshest index.
+- `check` and `gate` prove that a reference exists and that its bibliographic record is right. They do not read the paper.
+- `claims` brings the abstract. Numbers in the full text, doses in tables and anything behind a paywall are still for a person to check.
+- Books, guidelines and web pages are confirmed by a person.
+- A paper that the registries have not indexed yet can come out of `check` as Tier 4. Run the check again later.
 
 ## Roadmap
 
-- [x] Batch input — `evidentia check a.md b.md …` with an aggregate report ([benchmark: 22 cases](benchmark/))
-- [x] arXiv ID verification, resolver traces, and optional local lookup cache
-- [ ] `evidentia-bench` — grow to 100+ cases and publish per-model fabrication rates
-- [ ] CrossRef/OpenAlex abstract retrieval to assist Tier-2 context checks
-- [ ] More media presets in the skill
+- [x] Several files in one `check` run, with an aggregate report
+- [x] arXiv ID verification, resolver traces and an optional local lookup cache
+- [x] A publishing gate with a ledger (`gate`, `confirm`)
+- [x] Abstract retrieval beside each citing sentence (`claims`)
+- [ ] A published GitHub Action. Today there is only the example workflow.
+- [ ] Grow `evidentia-bench` to 100 or more cases and publish fabrication rates per model
+- [ ] Specialty-specific checklists in the skill
 
-Track it on the [pinned roadmap issue](https://github.com/kgraph57/evidentia/issues).
+Track it in [the roadmap issue](https://github.com/kgraph57/evidentia/issues/2).
 
 ## Contributing
 
-Issues and PRs welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as [SECURITY.md](SECURITY.md) describes.
 
 ## About the author
 
-Built by **Ken Okamoto, MD** — a board-certified pediatrician and medical-AI entrepreneur. Evidentia comes out of the daily problem of separating real evidence from confident-sounding fabrication in AI-assisted medical writing.
+Built by **Ken Okamoto, MD**, a board-certified pediatrician and medical-AI entrepreneur. Evidentia comes out of the daily problem of separating real evidence from confident-sounding fabrication in AI-assisted medical writing.
 
 ## License
 
