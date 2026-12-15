@@ -288,6 +288,34 @@ function sameSurname(written: string, author: string): boolean {
   return parts.includes(a) || (parts.length > 1 && w.endsWith(a)) || (a.length > 4 && (a.startsWith(w) || a.endsWith(w)) && w.length > 3);
 }
 
+const journalWords = (name: string): string[] => normalize(name.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')).split(' ').filter((w) => w && (w === 'a' || !SMALL.has(w)));
+
+/** Each written word is the name's word or a shortening of it, the initials of several of its words, or several of its words written as one. */
+function aligns(written: string[], name: string[], i = 0, j = 0): boolean {
+  if (i === written.length || j === name.length) return i === written.length && j === name.length;
+  if (name[j]!.startsWith(written[i]!) && aligns(written, name, i + 1, j + 1)) return true;
+  for (let k = 2; j + k <= name.length; k++) {
+    const words = name.slice(j, j + k);
+    if ((written[i] === words.map((w) => w[0]).join('') || written[i] === words.join('')) && aligns(written, name, i + 1, j + k)) return true;
+  }
+  return false;
+}
+
+const titled = (name: string): string[] => [name, name.split(/\s*:\s+/)[0]!];
+
+/** Whether the text names this journal: its full name, an abbreviation of each word, or its initials. */
+export function namesJournal(text: string, name: string): boolean {
+  return titled(text).some((t) => titled(name).some((n) => aligns(journalWords(t), journalWords(n))));
+}
+
+/** The journal as written: what follows the title up to the first number, the year or the volume in every style. */
+function writtenJournal(raw: string, title: Span): string | null {
+  const rest = raw.slice(title.end);
+  const end = rest.search(/(?<![\p{L}\p{N}])\d/u);
+  const text = end < 0 ? '' : rest.slice(0, end).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})\]]+$/gu, '');
+  return /\p{L}/u.test(text) ? text : null;
+}
+
 /** Everything that differs between a written reference and the registry record. */
 export function compare(raw: string, rec: PaperRecord): string[] {
   const problems: string[] = [];
@@ -308,6 +336,8 @@ export function compare(raw: string, rec: PaperRecord): string[] {
     else if (!sameSurname(names[0]!, people[0]!)) problems.push(`first author: ${names[0]}`);
     else if (leading && names.some((n, i) => { const a = i < names.length - tail ? people[i] : people.at(i - names.length); return a && !sameSurname(n, a); })) problems.push(`author order: ${names.join(', ')}`);
   }
+  const journal = title && writtenJournal(raw, title);
+  if (journal && rec.journals?.length && !rec.journals.some((name) => namesJournal(journal, name))) problems.push(`journal: ${journal}`);
   const years = [...raw.replace(new RegExp(DOI.source, 'g'), ' ').matchAll(/(?<!\d)((?:19|20)\d{2})(?!\d)/g)].map((m) => Number(m[1]));
   if (locator) {
     const { year: y, volume: vol, page } = locator;

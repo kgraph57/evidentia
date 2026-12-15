@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { expandGlob, runConfirm } from '../src/gate-cli.ts';
 import assert from 'node:assert/strict';
-import { compare, extractReferences, readable, unproven, verifyReference, type Lookup, type PaperRecord } from '../src/gate.ts';
+import { compare, extractReferences, namesJournal, readable, unproven, verifyReference, type Lookup, type PaperRecord } from '../src/gate.ts';
 
 const montelukast: PaperRecord = { id: 'pmid:15542792', pmid: '15542792', title: 'Montelukast reduces asthma exacerbations in 2- to 5-year-old children with intermittent asthma.', authors: ['Bisgaard H', 'Zielen S', 'Garcia-Garcia ML', 'Johnston SL'], years: [2005, 2004], volume: '171', issue: '4', firstPage: '315' };
 const hematuriaInAdults: PaperRecord = { id: 'pmid:34233097', pmid: '34233097', title: 'Hematuria in Adults.', authors: ['Ingelfinger JR'], years: [2021], volume: '385', issue: '2', firstPage: '153' };
@@ -485,4 +485,71 @@ test('people written after a group name are still compared with the record', asy
 test('a written title with a colon is seen as a title even when each half is short', async () => {
   const tau: PaperRecord = { id: 'pmid:21605042', pmid: '21605042', title: "A novel perspective on tau in Alzheimer's disease.", authors: ['Bonda DJ', 'Castellani RJ', 'Zhu X', 'Nunomura A', 'Lee HG', 'Perry G', 'Smith MA'], years: [2011], volume: '8', issue: '6', firstPage: '639' };
   assert.notEqual((await verify('Lee, E. J., P. G. Moon, M. C. Baek, H. S. Kim. 2014. Artificial intelligence in surgery: promises and perils. Nat Rev Clin Oncol. 2011;8:639.', tau)).status, 'verified');
+});
+
+test('a journal is named by its abbreviation, its full name, its initials or the name PubMed gives with a place in brackets', () => {
+  for (const [written, name] of [
+    ['Am J Respir Crit Care Med', 'American journal of respiratory and critical care medicine'],
+    ['N. Engl. J. Med.', 'N Engl J Med'],
+    ['New England Journal of Medicine', 'The New England journal of medicine'],
+    ['Nucl Acids Res', 'Nucleic acids research'],
+    ['Proc Natl Acad Sci USA', 'Proc Natl Acad Sci U S A'],
+    ['JACC', 'Journal of the American College of Cardiology'],
+    ['JIN', 'Journal of integrative neuroscience'],
+    ['The Lancet', 'Lancet (London, England)'],
+    ['BMJ', 'BMJ (Clinical research ed.)'],
+    ['The International Journal of Biochemistry & Cell Biology', 'The international journal of biochemistry & cell biology'],
+    ['Computers and Education', 'Computers & Education'],
+    ['Clinical Microbiology and Infection', 'Clinical microbiology and infection : the official publication of the European Society of Clinical Microbiology and Infectious Diseases'],
+    ['The British journal of psychiatry: the journal of mental science', 'British Journal of Psychiatry'],
+    ['NeuroImage', 'Neuroimage'],
+    ['Zhonghua Liuxingbingxue Zazhi', 'Zhonghua Liu Xing Bing Xue Za Zhi'],
+  ] as const) assert.ok(namesJournal(written, name), `${written} / ${name}`);
+});
+
+test('a journal is not named by a sibling journal or by one that shares its words', () => {
+  for (const [written, name] of [
+    ['J Pediatr', 'Pediatrics'],
+    ['Pediatrics', 'The Journal of pediatrics'],
+    ['J Pediatr', 'J Pediatr Surg'],
+    ['J Pediatr', 'Journal of pediatric surgery'],
+    ['J Pediatr Surg', 'J Pediatr'],
+    ['Lancet', 'Lancet Neurol'],
+    ['Lancet', 'The Lancet. Neurology'],
+    ['Lancet Neurol', 'Lancet (London, England)'],
+    ['Stroke', 'Circulation'],
+    ['Braz J Psychiatry', 'Br J Psychiatry'],
+    ['Cancer', 'CA: a cancer journal for clinicians'],
+  ] as const) assert.ok(!namesJournal(written, name), `${written} / ${name}`);
+});
+
+test('the journal is compared in Vancouver, APA and Science style, and another journal is reported', () => {
+  const vancouver = 'Bisgaard H, Zielen S, Garcia-Garcia ML, Johnston SL. Montelukast reduces asthma exacerbations in 2- to 5-year-old children with intermittent asthma. Am J Respir Crit Care Med. 2005;171(4):315-322.';
+  const asthma: PaperRecord = { ...montelukast, journals: ['Am J Respir Crit Care Med', 'American journal of respiratory and critical care medicine'] };
+  assert.deepEqual(compare(vancouver, asthma), []);
+  assert.deepEqual(compare(vancouver.replace('Am J Respir Crit Care Med', 'Eur Respir J'), asthma), ['journal: Eur Respir J']);
+  const apa = 'Peppard, P. E., et al. (2000). Prospective study of the association between sleep-disordered breathing and hypertension. New England Journal of Medicine, 342(19), 1378–1384.';
+  const sleep: PaperRecord = { id: 'x', title: 'Prospective study of the association between sleep-disordered breathing and hypertension.', authors: ['Peppard PE', 'Young T'], years: [2000], volume: '342', issue: '19', firstPage: '1378', journals: ['N Engl J Med', 'The New England journal of medicine'] };
+  assert.deepEqual(compare(apa, sleep), []);
+  assert.deepEqual(compare(apa.replace('New England Journal of Medicine', 'Journal of Sleep Research'), sleep), ['journal: Journal of Sleep Research']);
+  const science = 'S. O. Dodonova, F. Zhu, C. Dienemann, J. Taipale, P. Cramer, Nucleosome-bound SOX2 and SOX11 structures elucidate pioneer factor function. Nature 580, 669–672 (2020).';
+  const sox: PaperRecord = { id: 'x', title: 'Nucleosome-bound SOX2 and SOX11 structures elucidate pioneer factor function.', authors: ['Dodonova SO', 'Zhu F', 'Dienemann C', 'Taipale J', 'Cramer P'], years: [2020], volume: '580', issue: '7805', firstPage: '669', journals: ['Nature'] };
+  assert.deepEqual(compare(science, sox), []);
+  assert.deepEqual(compare(science.replace('Nature 580', 'Nat Struct Mol Biol 580'), sox), ['journal: Nat Struct Mol Biol']);
+});
+
+test('the journal is not compared when no year or volume follows the title, or when the record names no journal', () => {
+  const robot: PaperRecord = { id: 'x', title: 'Autonomous robotic laparoscopic surgery for intestinal anastomosis.', authors: ['Saeidi H', 'Opfermann JD', 'Kam M'], years: [2022], journals: ['Sci Robot', 'Science robotics'] };
+  assert.deepEqual(compare('Saeidi H, Opfermann JD, Kam M et al (2022) Autonomous robotic laparoscopic surgery for intestinal anastomosis. Nature.', robot), []);
+  assert.deepEqual(compare('Bisgaard H, Zielen S, Garcia-Garcia ML, Johnston SL. Montelukast reduces asthma exacerbations in 2- to 5-year-old children with intermittent asthma. Eur Respir J. 2005;171(4):315-322.', montelukast), []);
+});
+
+test('a reference that names another journal does not verify', async () => {
+  const named: PaperRecord = { ...montelukast, journals: ['Am J Respir Crit Care Med', 'American journal of respiratory and critical care medicine'] };
+  const line = '1. Bisgaard H, Zielen S, Garcia-Garcia ML, et al. Montelukast reduces asthma exacerbations in 2- to 5-year-old children with intermittent asthma. Am J Respir Crit Care Med. 2005;171(4):315-322.';
+  assert.deepEqual(await verify(line, named), { status: 'verified', id: 'pmid:15542792' });
+  const v = await verify(line.replace('Am J Respir Crit Care Med', 'Pediatrics'), named);
+  assert.equal(v.status, 'mismatch');
+  assert.deepEqual((v as { problems: string[] }).problems, ['journal: Pediatrics']);
+  assert.match((v as { correct: string }).correct, /Am J Respir Crit Care Med/);
 });
