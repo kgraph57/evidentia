@@ -24,6 +24,7 @@ All notable changes to Evidentia are documented here. This project adheres to
 - **The second sentence of a title is compared.** `Epidural anesthesia and analgesia. Their role in postoperative outcome.` verified with a word of the second sentence changed.
 - **People written after a group name are compared.** A group name used to swallow the rest of the author list up to the full stop, so the names after it were never checked.
 - **A family name that Crossref holds in capitals is read as a person.** `OH` was taken for an acronym, so the Crossref record of a paper vouched for any first author.
+- A written title with a colon counts as a title even when each half is short. `Artificial intelligence in surgery: promises and perils` was not seen as a title, so an unrelated paper with the same year, volume, page and one shared surname verified the reference.
 
 ## [1.2.0] — 2026-12-15
 

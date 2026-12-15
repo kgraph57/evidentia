@@ -481,3 +481,8 @@ test('people written after a group name are still compared with the record', asy
   assert.equal((await verify('Tell D, Engstrom S, Molstad S. Adherence to guidelines on antibiotic treatment for respiratory tract infections in various categories of physicians: a retrospective cross-sectional study of data from electronic patient records. BMJ Open. 2015;5(7):e008096.', tell)).status, 'verified');
   assert.notEqual((await verify('GBD 2017 Stomach Cancer Collaborators, Engstrom S, Molstad S. Adherence to guidelines on antibiotic treatment for respiratory tract infections in various categories of physicians: a retrospective cross-sectional study of data from electronic patient records. BMJ Open. 2015;5(7):e008096.', tell)).status, 'verified');
 });
+
+test('a written title with a colon is seen as a title even when each half is short', async () => {
+  const tau: PaperRecord = { id: 'pmid:21605042', pmid: '21605042', title: "A novel perspective on tau in Alzheimer's disease.", authors: ['Bonda DJ', 'Castellani RJ', 'Zhu X', 'Nunomura A', 'Lee HG', 'Perry G', 'Smith MA'], years: [2011], volume: '8', issue: '6', firstPage: '639' };
+  assert.notEqual((await verify('Lee, E. J., P. G. Moon, M. C. Baek, H. S. Kim. 2014. Artificial intelligence in surgery: promises and perils. Nat Rev Clin Oncol. 2011;8:639.', tau)).status, 'verified');
+});

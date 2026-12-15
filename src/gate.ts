@@ -232,7 +232,7 @@ function writesTitle(raw: string): boolean {
   return raw
     .replace(/https?:\S+/g, ' ')
     .replace(new RegExp(DOI.source, 'g'), ' ')
-    .split(/[.?!:;|"“”「」『』（）()*_`]|[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}、。]+/u)
+    .split(/[.?!;|"“”「」『』（）()*_`]|[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}、。]+/u)
     .some((part) => {
       const words = part.trim().split(/\s+/).filter((w) => /[A-Za-z]/.test(w));
       const initials = words.filter((w) => /^[A-Z]{1,3},?$/.test(w)).length;
