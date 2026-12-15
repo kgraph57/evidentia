@@ -15,6 +15,7 @@ import {
   lookupOpenAlexByDoi,
   lookupClinicalTrial,
   lookupArxivById,
+  isDoiRegistered,
   searchOpenAlexByTitle,
   RegistryUnavailableError,
 } from './registries.ts';
@@ -240,6 +241,16 @@ async function classifyOnline(c: ExtractedCitation, opts: VerifyOptions): Promis
           tier(2, 'Content review needed', `DOI ${c.doi} does not resolve. A paper with a similar title exists, but the match is uncertain — verify manually.`),
           [{ field: 'doi', claimed: c.doi, resolved: byTitle.doi ?? '(none)', similarity: byTitle.matchScore }],
           byTitle,
+        );
+      }
+      const unregistered = hasUnreachable(resolverOutcomes) && !(await isDoiRegistered(c.doi, opts));
+      if (unregistered) {
+        resolverOutcomes.doiOrg = outcome('unmatched', 'id');
+        return result(
+          c,
+          resolverOutcomes,
+          tier(4, 'Hallucination', `DOI ${c.doi} is not registered at doi.org.`),
+          [],
         );
       }
       if (hasUnreachable(resolverOutcomes)) {

@@ -48,6 +48,7 @@
     "test:unit": "npm run build:test && node --test .tmp-test/test/cli.test.js .tmp-test/test/mcp.test.js .tmp-test/test/extract.test.js .tmp-test/test/classify.test.js .tmp-test/test/report.test.js .tmp-test/test/text.test.js .tmp-test/test/aggregate.test.js",
     "test:live": "npm run build:test && EVIDENTIA_LIVE=1 node --test .tmp-test/test/verify.live.test.js",
     "bench": "node benchmark/run.mjs",
+    "bundle:gate": "npx --yes esbuild src/gate-main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/reference-gate.mjs",
     "prepublishOnly": "npm run build"
   },
   "devDependencies": {

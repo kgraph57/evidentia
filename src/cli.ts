@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { GATE_HELP, runConfirm, runGate } from './gate-cli.ts';
 import { readFile } from 'node:fs/promises';
 import { writeFile } from 'node:fs/promises';
 import { verifyText, aggregateReports } from './index.ts';
@@ -209,6 +210,19 @@ async function readInput(target: string): Promise<string> {
 }
 
 async function main(): Promise<void> {
+  const [first, ...rest] = process.argv.slice(2);
+  if (first === 'gate' && !rest.includes('--help')) {
+    process.exitCode = await runGate(rest);
+    return;
+  }
+  if (first === 'confirm') {
+    process.exitCode = runConfirm(rest);
+    return;
+  }
+  if (first === 'gate') {
+    process.stdout.write(GATE_HELP);
+    return;
+  }
   const args = parseArgs(process.argv.slice(2));
 
   if (args.version) {
