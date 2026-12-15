@@ -249,7 +249,7 @@ function writesMostOf(raw: string, title: string): boolean {
 }
 
 const CORPORATE = /\b(?:Committee|Subcommittee|Group|Society|Academy|Association|Collaborat\w+|Consortium|Initiative|Network|Organi[sz]ation|Council|Institute|College|Section|Centers?|Panel|Investigators|Registry|Project|Foundation|Guidelines?|Report|Statement|Task|Force|Team|Board|Department|Ministry|Federation|League|Union|Nations|Agency)\b|\/|^[A-Z]{2,}(?:[\s-]|$)/;
-const CORPORATE_PHRASE = /(?:(?:\p{Lu}[\p{L}-]*|and|of|for|the)\s+)*\b(?:Centers? for|Committee|Subcommittee|Council|Section|Society|Academy|Association|Task Force|Working Group|Study Group|Collaborat\w+|Consortium)\b[^;.,]*/gu;
+const CORPORATE_PHRASE = /(?:(?:\p{Lu}[\p{L}-]*|and|of|for|the)\s+)*\b(?:Centers? for|Committee|Subcommittee|Council|Section|Society|Academy|Association|Task Force|Working Group|Study Group|Collaborat\w+|Consortium)\b[^;.,]*(?:,\s*\p{Lu}[\p{L}‐-]*(?:\s\p{Lu}[\p{L}‐-]*)*(?=\s*[.(]))?/gu;
 
 /** Surnames as written before the title, or after an explicit author label. The last `tail` follow an APA ellipsis and end the author list. */
 function writtenAuthors(raw: string, title: Span | null): { names: string[]; tail: number; leading: boolean } {

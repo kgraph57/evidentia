@@ -471,6 +471,11 @@ test('a second sentence of the title is compared, and a title that stops after i
   assert.equal((await verify('Liu S, Carpenter RL, Neal JM. Epidural anesthesia and analgesia. Journal of Clinical Anesthesia Practice. 1995;82(6):1474–506.', epidural)).status, 'verified');
 });
 
+test('a group name that the publisher wrote backwards is not read as a person', async () => {
+  const edema: PaperRecord = { id: 'pmid:4', pmid: '4', title: 'Cerebral Edema in Patients With Large Hemispheric Infarct Undergoing Reperfusion Treatment: A HERMES Meta-Analysis.', authors: ['Ng FC', 'Yassi N', 'Sharma G', 'Brown SB', 'Goyal M', 'Majoie CBLM', 'HERMES Collaborators'], years: [2021], volume: '52', issue: '11', firstPage: '3450' };
+  assert.equal((await verify('Ng, F. C., Yassi, N., Sharma, G., Brown, S. B., Goyal, M., & Majoie, C. B. L. M., Collaborators, Hermes. (2021). Cerebral Edema in patients with large hemispheric infarct undergoing reperfusion treatment: A HERMES meta‐analysis. Stroke, 52(11), 3450–3458.', edema)).status, 'verified');
+});
+
 test('people written after a group name are still compared with the record', async () => {
   const tell: PaperRecord = { id: 'pmid:26179648', pmid: '26179648', title: 'Adherence to guidelines on antibiotic treatment for respiratory tract infections in various categories of physicians: a retrospective cross-sectional study of data from electronic patient records.', authors: ['Tell D', 'Engström S', 'Mölstad S'], years: [2015], volume: '5', issue: '7', firstPage: 'e008096' };
   assert.equal((await verify('Tell D, Engstrom S, Molstad S. Adherence to guidelines on antibiotic treatment for respiratory tract infections in various categories of physicians: a retrospective cross-sectional study of data from electronic patient records. BMJ Open. 2015;5(7):e008096.', tell)).status, 'verified');
