@@ -147,6 +147,18 @@ test('author, year and page still verify a reference that writes no title', asyn
   assert.deepEqual(await verify('Amunts K, et al. Science 2021;374:1054.', amunts), { status: 'verified', id: 'pmid:34822267' });
 });
 
+test('a record that shares only an author name does not verify', async () => {
+  const thesis: PaperRecord = { id: 'doi:10.70675/95aa5361zb69ez4251z8f52zdb68cf9af526', doi: '10.70675/95aa5361zb69ez4251z8f52zdb68cf9af526', title: 'Development of a computational and neuroinformatics framework for large-scale brain modelling', authors: ['Sanz Leon'], years: [] };
+  const v = await verify('Sanz Leon K, Lippert T. Brain research challenges supercomputing. Science 2021; 374: 1054–5.', amunts, thesis);
+  assert.notEqual(v.status, 'verified');
+});
+
+test('a sparse record verifies on a matching title alone, and an author with the identifier of the paper still verifies', async () => {
+  const sparse: PaperRecord = { id: 'doi:10.1126/science.abl8519', doi: '10.1126/science.abl8519', title: 'Brain research challenges supercomputing', authors: ['Amunts', 'Lippert'], years: [] };
+  assert.deepEqual(await verify('Amunts K, Lippert T. Brain research challenges supercomputing. Science 2021; 374: 1054–5.', sparse), { status: 'verified', id: 'doi:10.1126/science.abl8519' });
+  assert.equal((await verify('Ball TM, et al. N Engl J Med. 2000. doi:10.1056/NEJM200008243430803', dayCare)).status, 'verified');
+});
+
 test('a committee as author is not taken for an invented person', () => {
   const rec: PaperRecord = { id: 'x', title: 'Febrile seizures: clinical practice guideline for the long-term management of the child with simple febrile seizures.', authors: ['Steering Committee on Quality Improvement and Management, Subcommittee on Febrile Seizures American Academy of Pediatrics'], years: [2008], volume: '121', issue: '6', firstPage: '1281' };
   assert.deepEqual(compare('Steering Committee on Quality Improvement and Management, Subcommittee on Febrile Seizures. Febrile seizures: clinical practice guideline for the long-term management of the child with simple febrile seizures. Pediatrics. 2008;121(6):1281-1286.', rec), []);

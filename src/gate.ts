@@ -310,6 +310,9 @@ export function compare(raw: string, rec: PaperRecord): string[] {
   const pmid = raw.match(PMID)?.[1];
   if (doi && rec.doi && cleanDoi(doi) !== rec.doi.toLowerCase()) problems.push(`doi: ${cleanDoi(doi)}`);
   if (pmid && rec.pmid && pmid !== rec.pmid) problems.push(`pmid: ${pmid}`);
+  const placed = locator && rec.years.length && (rec.firstPage || (rec.volume && locator.volume));
+  const identified = (doi && rec.doi) || (pmid && rec.pmid);
+  if (!title && !placed && !identified && !problems.length) problems.push('only the author matches');
   return problems;
 }
 
