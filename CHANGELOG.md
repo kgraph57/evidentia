@@ -4,6 +4,12 @@ All notable changes to Evidentia are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/) and the
 [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [Unreleased]
+
+### Fixed
+
+- **A record without a field no longer clears what another record of the same paper contradicts.** The gate verified a BMJ paper cited with volume 363 because the Crossref record of its DOI has no volume, while the PubMed record says 362. A field that a record lacks is now taken from the other records with the same DOI or PMID, so the mismatch names the volume. A record that has the field still speaks for it, so a final record keeps verifying a year that a stale ahead-of-print record disagrees with.
+
 ## [1.2.0] — 2026-12-15
 
 ### Changed

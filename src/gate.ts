@@ -322,8 +322,20 @@ export async function verifyReference(ref: Reference, lookup: Lookup): Promise<V
   const byDoi = ref.doi ? await lookup.byDoi(ref.doi) : null;
   if (ref.doi && !byDoi) problems.push(`DOI ${ref.doi} is not registered`);
   if (byDoi) found.push(byDoi);
+  const samePaper = (a: PaperRecord, b: PaperRecord): boolean => Boolean((a.doi && a.doi === b.doi) || (a.pmid && a.pmid === b.pmid));
+  const filled = (r: PaperRecord): PaperRecord => found.filter((s) => s !== r && samePaper(r, s)).reduce((m, s) => ({
+    ...m,
+    authors: m.authors.length ? m.authors : s.authors,
+    years: m.years.length ? m.years : s.years,
+    volume: m.volume ?? s.volume,
+    issue: m.issue ?? s.issue,
+    firstPage: m.firstPage ?? s.firstPage,
+    doi: m.doi ?? s.doi,
+    pmid: m.pmid ?? s.pmid,
+    retracted: m.retracted ?? s.retracted,
+  }), r);
   const settled = (): Verdict | null => {
-    for (const r of found) {
+    for (const r of found.map(filled)) {
       if (compare(ref.raw, r).length || problems.length) continue;
       return r.retracted ? { status: 'retracted', problems: ['retracted'], correct: formatRecord(r), id: r.id } : { status: 'verified', id: r.id };
     }
@@ -335,10 +347,11 @@ export async function verifyReference(ref: Reference, lookup: Lookup): Promise<V
   const second = settled();
   if (second) return second;
   const near = found
+    .map(filled)
     .map((r) => ({ r, d: compare(ref.raw, r), t: titleMatches(ref.raw, r.title) }))
     .filter((x) => x.t)
     .sort((a, b) => a.d.length - b.d.length)[0];
-  const opened = [byPmid, byDoi].find((x) => x && !compare(ref.raw, x).some((d) => /^(?:authors|first author|volume|page|year|no title)/.test(d)) && normalize(ref.raw).split(' ').includes(surname(x.authors[0] ?? '-')));
+  const opened = [byPmid, byDoi].map((x) => x && filled(x)).find((x) => x && !compare(ref.raw, x).some((d) => /^(?:authors|first author|volume|page|year|no title)/.test(d)) && normalize(ref.raw).split(' ').includes(surname(x.authors[0] ?? '-')));
   if (!near && opened) return { status: 'mismatch', problems: [...problems, ...compare(ref.raw, opened)], correct: formatRecord(opened), id: opened.id };
   const sameFirstAuthor = near && !near.d.some((d) => d.startsWith('first author')) && (near.d.length < 2 || !near.d.some((d) => d.startsWith('authors')));
   if (near && (sameFirstAuthor || near.d.length <= 2)) return { status: 'mismatch', problems: [...problems, ...near.d], correct: formatRecord(near.r), id: near.r.id };

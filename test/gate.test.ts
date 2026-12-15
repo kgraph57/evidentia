@@ -11,6 +11,8 @@ const testicular: PaperRecord = { id: 'pmid:34916342', pmid: '34916342', title: 
 const febrile: PaperRecord = { id: 'pmid:30776077', title: 'A Clinical Prediction Rule to Identify Febrile Infants 60 Days and Younger at Low Risk for Serious Bacterial Infections.', authors: ['Kuppermann N', 'Dayan PS', 'Levine DA', 'Mahajan P'], years: [2019], volume: '173', issue: '4', firstPage: '342' };
 const estrogen: PaperRecord = { id: 'pmid:10954759', doi: '10.1056/nejm200008243430801', title: 'Effects of estrogen replacement on the progression of coronary-artery atherosclerosis.', authors: ['Herrington DM'], years: [2000], volume: '343', issue: '8', firstPage: '522' };
 const dayCare: PaperRecord = { id: 'pmid:10954761', doi: '10.1056/nejm200008243430803', title: 'Siblings, day-care attendance, and the risk of asthma and wheezing during childhood.', authors: ['Ball TM', 'Castro-Rodriguez JA'], years: [2000], volume: '343', issue: '8', firstPage: '538' };
+const daviesPubmed: PaperRecord = { id: 'pmid:30002074', pmid: '30002074', doi: '10.1136/bmj.k601', title: 'Reading Mendelian randomisation studies: a guide, glossary, and checklist for clinicians.', authors: ['Davies NM', 'Holmes MV', 'Davey Smith G'], years: [2018], volume: '362', firstPage: 'k601' };
+const daviesCrossref: PaperRecord = { id: 'doi:10.1136/bmj.k601', doi: '10.1136/bmj.k601', title: 'Reading Mendelian randomisation studies: a guide, glossary, and checklist for clinicians', authors: ['Davies', 'Holmes', 'Davey Smith'], years: [2018], firstPage: 'k601' };
 
 const lookup = (...records: PaperRecord[]): Lookup => ({
   byPmid: async (p) => records.find((r) => r.pmid === p) ?? null,
@@ -97,6 +99,26 @@ test('a bare identifier in prose waits for a person and shows what it opens', as
 
 test('author, volume and page without a title are enough when they all match', async () => {
   const v = await verify('Ball TM, et al. N Engl J Med. 2000;343(8):538-543. doi:10.1056/NEJM200008243430803', dayCare);
+  assert.equal(v.status, 'verified');
+});
+
+test('a record without a volume does not clear a volume that another record of the same paper contradicts', async () => {
+  const v = await verify('Davies NM, Holmes MV, Davey Smith G. Reading Mendelian randomisation studies: A guide, glossary, and checklist for clinicians. BMJ. 2018;363:k601.', daviesPubmed, daviesCrossref);
+  assert.equal(v.status, 'mismatch');
+  assert.match((v as { problems: string[] }).problems.join(), /volume: 363/);
+});
+
+test('records of the same paper that agree verify, and a correction with its own DOI does not count against the paper', async () => {
+  const line = 'Davies NM, Holmes MV, Davey Smith G. Reading Mendelian randomisation studies: A guide, glossary, and checklist for clinicians. BMJ. 2018;362:k601.';
+  assert.equal((await verify(line, daviesPubmed, daviesCrossref)).status, 'verified');
+  const correction: PaperRecord = { id: 'doi:10.1136/bmj-correction', doi: '10.1136/bmj-correction', title: 'Correction: Reading Mendelian randomisation studies: a guide, glossary, and checklist for clinicians', authors: [], years: [2018], volume: '362', firstPage: 'k3021' };
+  assert.equal((await verify(line, correction, daviesCrossref)).status, 'verified');
+});
+
+test('a record that carries the year vouches for it when an ahead-of-print record of the same paper still says the year before', async () => {
+  const aheadOfPrint: PaperRecord = { id: 'pmid:28967505', pmid: '28967505', doi: '10.1016/j.clgc.2017.09.002', title: 'Characterization of Glomus Tumors of the Kidney.', authors: ['Li R', 'Petros FG', 'Davis CJ Jr', 'Ward JF'], years: [2017] };
+  const final: PaperRecord = { id: 'doi:10.1016/j.clgc.2017.09.002', doi: '10.1016/j.clgc.2017.09.002', title: 'Characterization of Glomus Tumors of the Kidney', authors: ['Li', 'Petros', 'Davis', 'Ward'], years: [2018], volume: '16', issue: '1', firstPage: 'e253' };
+  const v = await verify('Li R, Petros FG, Davis Jr CJ, Ward JF. Characterization of glomus tumors of the kidney. Clin Genitourin Cancer. 2018;16(1):e253–56.', aheadOfPrint, final);
   assert.equal(v.status, 'verified');
 });
 
