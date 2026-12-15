@@ -293,6 +293,17 @@ test('an APA ellipsis stands for the authors left out before the last one', () =
   assert.match(compare(apa.replace('Rueckert, D.', 'Glocker, B.'), msm).join(), /^author order: .*Glocker$/);
 });
 
+test('a registry or a project written as a group author is not taken for an invented person', () => {
+  const registry = 'Todo, K., Sakai, N., Imamura, H., Yamagami, H., Adachi, H., & Kono, T., Investigators, Kcgh‐Csc Registry. (2019). Successful reperfusion with endovascular therapy has beneficial effects on long‐term outcome beyond 90 days. Cerebrovascular Diseases, 47(3–4), 127–134.';
+  const reperfusion: PaperRecord = { id: 'x', title: 'Successful Reperfusion with Endovascular Therapy Has Beneficial Effects on Long-Term Outcome Beyond 90 Days.', authors: ['Todo K', 'Sakai N', 'Imamura H', 'Yamagami H', 'Adachi H', 'Kono T', 'Kobayashi J', 'KCGH-CSC Registry Investigators'], years: [2019], volume: '47', issue: '3-4', firstPage: '127' };
+  assert.deepEqual(compare(registry, reperfusion), []);
+  assert.deepEqual(compare(registry.replace('Sakai', 'Tanaka'), reperfusion), ['authors: Tanaka']);
+  const project = 'S. N. Gröbner, B. C. Worst, H. Witt; ICGC PedBrain-Seq Project; ICGC MMML-Seq Project, B. Burkhardt, S. M. Pfister, The landscape of genomic alterations across childhood cancers. Nature 555, 321–327 (2018).';
+  const landscape: PaperRecord = { id: 'x', title: 'The landscape of genomic alterations across childhood cancers.', authors: ['Gröbner SN', 'Worst BC', 'Witt H', 'ICGC PedBrain-Seq Project', 'ICGC MMML-Seq Project', 'Burkhardt B', 'Pfister SM'], years: [2018], volume: '555', issue: '7696', firstPage: '321' };
+  assert.deepEqual(compare(project, landscape), []);
+  assert.deepEqual(compare(project.replace('Burkhardt', 'Tanaka'), landscape), ['authors: Tanaka']);
+});
+
 test('a legacy entry never covers a journal article', () => {
   const text = '## References\n- Russell KF, et al. Glucocorticoids for croup. Cochrane Database Syst Rev. 2011;(1):CD001955.';
   const [ref] = extractReferences(text);
