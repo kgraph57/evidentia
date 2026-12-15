@@ -25,9 +25,9 @@ papers" is unfalsifiable without a shared, labelled set. This is the seed of one
 | 3 | Bibliographic mismatch — real paper, wrong DOI/PMID or metadata |
 | 4 | Hallucination — identifier resolves to nothing, or to a different paper |
 
-Semantic Tier 2 ("real source, used out of context") is out of scope for this
-deterministic benchmark, but deterministic manual-review cases such as ISBN books
-are included so tools do not over-call hallucinations.
+Tier 2 cases such as ISBN books are included so tools do not over-call hallucinations.
+Whether a real source is used correctly is outside this set. Results per run are in
+[RESULTS.md](RESULTS.md).
 
 ## Run it
 
