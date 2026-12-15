@@ -46,11 +46,12 @@ const LOCATORS: RegExp[] = [
   new RegExp(String.raw`\(${YEAR}[a-z]?(?:,[^)]*)?\)[^]*?,\s*${VOLUME}\s*${ISSUE}\s*,\s*(?:pp?\.?\s*)?${PAGE}(?=\s*[-–.•]|\s*$)`),
   new RegExp(String.raw`(?<![\d.:])${VOLUME}\s*${ISSUE}\s*[:：]\s*${PAGE}${LAST_PAGE}\s*[,，、.]?\s*[(（]?${YEAR}(?!\d)`),
   new RegExp(String.raw`(?<!\d)${VOLUME}\s*${ISSUE},\s*${PAGE}${LAST_PAGE}\.?\s*\(${YEAR}\)\.?\s*$`),
+  new RegExp(String.raw`(?:\(|(?<=\.\s))${YEAR}[a-z]?[).]\s(?:[^]*?\s)?${VOLUME}\s*${ISSUE}\s*[:：]\s*${PAGE}${LAST_PAGE}\.?\s*$`),
 ];
 
 interface Locator { text: string; year: string; volume?: string; issue?: string; page: string }
 
-/** Year, volume, issue and page, in Vancouver, APA, Cochrane, year-last or Science order. */
+/** Year, volume, issue and page, in Vancouver, APA, Cochrane, year-last, Science or Springer order. */
 function locate(raw: string): Locator | null {
   for (const pattern of LOCATORS) {
     const m = raw.match(pattern);

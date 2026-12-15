@@ -200,6 +200,31 @@ test('Science and Nature style, volume, pages (year), is an article compared on 
   assert.equal(kindOf('National Research Council. Dietary reference intakes, vol. 3, pp. 45–67 (2005).'), 'other');
 });
 
+test('the year after the authors, then volume(issue): pages at the end, is an article compared on volume and page', () => {
+  const springer = 'Barker ED, Oliver BR, Maughan B (2010) Co-occurring problems of early onset persistent, childhood limited, and adolescent onset conduct problem youth. J Child Psychol Psychiatry 51(11):1217–1226.';
+  const barker: PaperRecord = { id: 'x', title: 'Co-occurring problems of early onset persistent, childhood limited, and adolescent onset conduct problem youth.', authors: ['Barker ED', 'Oliver BR', 'Maughan B'], years: [2010], volume: '51', issue: '11', firstPage: '1217' };
+  assert.equal(kindOf(springer), 'article');
+  assert.deepEqual(compare(springer, barker), []);
+  assert.deepEqual(compare(springer.replace('51(11)', '52(11)'), barker), ['volume: 52']);
+  assert.deepEqual(compare(springer.replace(':1217', ':1271'), barker), ['page: 1271']);
+  const noIssue = 'Mao W et al (2020) Cystatin C in evaluating renal function in ureteral calculi hydronephrosis in adults. Kidney Blood Press Res 45:109–121';
+  const cystatin: PaperRecord = { id: 'x', title: 'Cystatin C in Evaluating Renal Function in Ureteral Calculi Hydronephrosis in Adults.', authors: ['Mao W', 'Liu S', 'Wang K'], years: [2020, 2019], volume: '45', issue: '1', firstPage: '109' };
+  assert.equal(kindOf(noIssue), 'article');
+  assert.deepEqual(compare(noIssue, cystatin), []);
+  assert.deepEqual(compare(noIssue.replace('45:109', '45:190'), cystatin), ['page: 190']);
+  const asm = 'Lorenzen, I., J. Lokau, Y. Korpys, M. Oldefest, C. M. Flynn, U. Künzel, C. Garbers, M. Freeman, J. Grötzinger, S. Düsterhöft, et al. 2016. Control of ADAM17 activity by regulation of its cellular localisation. Sci. Rep. 6: 35067.';
+  const adam17: PaperRecord = { id: 'x', title: 'Control of ADAM17 activity by regulation of its cellular localisation.', authors: ['Lorenzen I', 'Lokau J', 'Korpys Y', 'Oldefest M', 'Flynn CM', 'Künzel U', 'Garbers C', 'Freeman M', 'Grötzinger J', 'Düsterhöft S'], years: [2016], volume: '6', firstPage: '35067' };
+  assert.equal(kindOf(asm), 'article');
+  assert.deepEqual(compare(asm, adam17), []);
+  assert.deepEqual(compare(asm.replace('6: 35067', '7: 35067'), adam17), ['volume: 7']);
+  const frontiers = 'WHO: recommended definitions, terminology and format for statistical tables related to the perinatal period and use of a new certificate for cause of perinatal deaths. Modifications recommended by FIGO as amended October 14, 1976. Acta Obstet Gynecol Scand. (1977) 56:247–53.';
+  const who: PaperRecord = { id: 'x', title: 'WHO: recommended definitions, terminology and format for statistical tables related to the perinatal period and use of a new certificate for cause of perinatal deaths. Modifications recommended by FIGO as amended October 14, 1976.', authors: [], years: [1977], volume: '56', issue: '3', firstPage: '247' };
+  assert.equal(kindOf(frontiers), 'article');
+  assert.deepEqual(compare(frontiers, who), []);
+  assert.deepEqual(compare(frontiers.replace('(1977)', '(1978)'), who), ['year: 1978']);
+  assert.equal(kindOf('Smith J (2010) Pediatric emergency medicine, 2nd edn. Elsevier, Philadelphia, pp 45–67'), 'other');
+});
+
 test('a legacy entry never covers a journal article', () => {
   const text = '## References\n- Russell KF, et al. Glucocorticoids for croup. Cochrane Database Syst Rev. 2011;(1):CD001955.';
   const [ref] = extractReferences(text);
