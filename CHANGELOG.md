@@ -8,7 +8,7 @@ All notable changes to Evidentia are documented here. This project adheres to
 
 ### Changed
 
-- **Skill rewritten around the gate.** `skills/medical-fact-check/SKILL.md` went from 438 lines to 143. Existence and bibliographic accuracy now come from `evidentia gate` (title, all authors, journal, year, volume, pages) instead of `evidentia check`. The claim comparison names each disagreement (`wrong-number`, `wrong-study`, `not-supported`, `overstated`).
+- **Skill rewritten around the gate.** `skills/medical-fact-check/SKILL.md` went from 438 lines to 143. Existence and bibliographic accuracy now come from `evidentia gate` (title, all authors, year, volume, issue, first page, DOI, PMID) instead of `evidentia check`. The claim comparison names each disagreement (`wrong-number`, `wrong-study`, `not-supported`, `overstated`).
 - The claim ledger, the report template and the adversarial review use the gate's words (`verified`, `mismatch`, `not-found`, `retracted`, `unchecked`).
 - Step 5 of the skill starts from `evidentia claims` instead of opening each abstract by hand.
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { expandGlob } from '../src/gate-cli.ts';
+import { expandGlob, runConfirm } from '../src/gate-cli.ts';
 import assert from 'node:assert/strict';
 import { compare, extractReferences, readable, unproven, verifyReference, type Lookup, type PaperRecord } from '../src/gate.ts';
 
@@ -220,4 +220,11 @@ test('a quoted glob finds the files under every folder, and nothing else', () =>
   assert.deepEqual(expandGlob(`${root}/articles/*.md`), [`${root}/articles/a.md`]);
   assert.deepEqual(expandGlob(`${root}/articles/2026/?.mdx`), [`${root}/articles/2026/c.mdx`]);
   assert.deepEqual(expandGlob(`${root}/missing/*.md`), []);
+});
+
+test('confirm records into a ledger file that exists but is empty', () => {
+  const ledger = `${mkdtempSync(`${tmpdir()}/evidentia-ledger-`)}/ledger.json`;
+  writeFileSync(ledger, '');
+  assert.equal(runConfirm(['0123456789abcdef', '--ledger', ledger, '--source', 'https://example.org/guideline', '--by', 'editor']), 0);
+  assert.equal(JSON.parse(readFileSync(ledger, 'utf8'))['0123456789abcdef'].status, 'confirmed');
 });

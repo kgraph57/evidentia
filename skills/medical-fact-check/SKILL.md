@@ -46,7 +46,7 @@ Read every number for plausibility before you look anything up. A dose 10 times 
 evidentia gate <file> --ledger <ledger.json> --update
 ```
 
-Use `npx -y evidentia` when no local install exists. For a URL or pasted text, save the text to a file first. The ledger is a JSON file of the references already proven. Keep one per project. The gate compares title, all authors, journal, year, volume and pages with PubMed and Crossref. It prints one block per reference it could not prove, with a 16-character key in brackets.
+Use `npx -y evidentia` when no local install exists. For a URL or pasted text, save the text to a file first. The ledger is a JSON file of the references already proven. Keep one per project. The gate compares title, all authors, year, volume, issue, first page, DOI and PMID with PubMed and Crossref. It does not compare the journal name. It prints one block per reference it could not prove, with a 16-character key in brackets.
 
 | Gate result | What you do |
 | --- | --- |

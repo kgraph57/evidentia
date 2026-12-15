@@ -5,7 +5,7 @@
  * Implements the Model Context Protocol over newline-delimited JSON-RPC 2.0
  * (stdio transport) with zero runtime dependencies. Install in Claude Code with:
  *
- *   claude mcp add evidentia -- npx -y evidentia-mcp
+ *   claude mcp add evidentia -- npx -y -p evidentia evidentia-mcp
  */
 import { createInterface } from 'node:readline';
 import { verifyText } from './index.ts';

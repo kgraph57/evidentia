@@ -21,7 +21,7 @@ Options
 `;
 
 const today = (): string => new Date().toISOString().slice(0, 10);
-const readLedger = (path: string): Ledger => (existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Ledger) : {});
+const readLedger = (path: string): Ledger => (existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8').trim() || '{}') as Ledger) : {});
 function writeLedger(path: string, ledger: Ledger): void {
   const lines = Object.keys(ledger).sort().map((k) => `${JSON.stringify(k)}: ${JSON.stringify(ledger[k])}`);
   writeFileSync(path, `{\n${lines.join(',\n')}\n}\n`);
