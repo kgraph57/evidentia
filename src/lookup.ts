@@ -7,7 +7,6 @@ const EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
 const MARKS: Record<string, string> = { uml: '\u0308', acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', cedil: '\u0327', ring: '\u030a', caron: '\u030c' };
 const plain = (s: string): string =>
   s.replace(/<[^>]+>/g, '').replace(/&([A-Za-z])(uml|acute|grave|circ|tilde|cedil|ring|caron);/g, (_, c: string, m: string) => (c + MARKS[m]).normalize('NFC')).replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d: string) => String.fromCodePoint(Number(d))).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-/** JATS and HTML abstracts as plain lines, without an "Abstract" heading. */
 const lines = (markup: string): string =>
   markup.replace(/<(?:jats:)?title>\s*Abstract\s*<\/(?:jats:)?title>/i, '').split(/<\/?(?:jats:)?(?:p|sec|title)\b[^>]*>|<\/?h\d\b[^>]*>/).map(plain).filter(Boolean).join('\n');
 const yearsIn = (...dates: Array<string | undefined>): number[] => [...new Set(dates.flatMap((d) => d?.match(/\b(?:19|20)\d{2}\b/g) ?? []).map(Number))];
