@@ -33,7 +33,7 @@ export type Verdict =
   | { status: 'needs-person'; problems: string[] }
   | { status: 'unavailable'; problems: string[] };
 
-const DOI = /\b10\.\d{4,9}\/[-._;()/:a-zA-Z0-9<>]+/;
+export const DOI = /\b10\.\d{4,9}\/[-._;()/:a-zA-Z0-9<>]+/;
 const PMID = /(?:PMID[:：]?\s*|pubmed\.ncbi\.nlm\.nih\.gov\/)(\d{4,8})(?!\d)/i;
 const PAGE = String.raw`([A-Za-z]{0,3}\d+)`;
 const YEAR = String.raw`((?:19|20)\d{2})`;

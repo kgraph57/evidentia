@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { GATE_HELP, runConfirm, runGate } from './gate-cli.ts';
+import { GATE_HELP, runClaims, runConfirm, runGate } from './gate-cli.ts';
 import { readFile } from 'node:fs/promises';
 import { writeFile } from 'node:fs/promises';
 import { verifyText, aggregateReports } from './index.ts';
@@ -13,6 +13,8 @@ USAGE
   evidentia check <file|url> [more files…]   Verify citations in files or a web page
   evidentia check -                          Verify citations from stdin
   echo "<text>" | evidentia check -
+  evidentia claims <files or globs>          Put each cited sentence beside the abstract of its source
+  evidentia gate --help                      The reference gate, confirm and claims in full
 
 OPTIONS
   --format <md|text|json>   Output format (default: text)
@@ -213,6 +215,10 @@ async function main(): Promise<void> {
   const [first, ...rest] = process.argv.slice(2);
   if (first === 'gate' && !rest.includes('--help')) {
     process.exitCode = await runGate(rest);
+    return;
+  }
+  if (first === 'claims') {
+    process.exitCode = await runClaims(rest);
     return;
   }
   if (first === 'confirm') {

@@ -1,17 +1,23 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { pairClaims, renderClaims } from './claims.ts';
 import { extractReferences, readable, unproven, verifyReference, type Ledger, type Reference, type Verdict } from './gate.ts';
 import { createLookup } from './lookup.ts';
 import { RegistryUnavailableError } from './registries.ts';
 
-export const GATE_HELP = `evidentia gate: block publishing when a reference has no proof
+export const GATE_HELP = `evidentia gate and claims: prove that each reference exists, then put what cites it beside its abstract
 
   evidentia gate <files or globs> --ledger <file>            Check only. Offline. Exit 1 if any reference has no entry
   evidentia gate <files or globs> --ledger <file> --update   Look up new references and record the ones that match
   evidentia confirm <key> --ledger <file> --source <url> --by <name>
                                                              Record a source a person opened (book, guideline, web page)
+  evidentia claims <files or globs> [--ledger <file>]        Put each sentence that cites a verified reference beside the paper's
+                                                             abstract, with the numbers in the sentence that the abstract lacks.
+                                                             Without --ledger, verify each reference live. Exit 0
 Options
-  --report <file>   Write every failure with the correct reference as JSON
-  --adopt-legacy    Record today's non-article references as "legacy", for the first run only
+  --report <file>        gate: write every failure with the correct reference as JSON
+  --adopt-legacy         gate: record today's non-article references as "legacy", for the first run only
+  --format text|json     claims: output format (default text)
+  --out <file>           claims: write the output to a file
 `;
 
 const today = (): string => new Date().toISOString().slice(0, 10);
@@ -43,6 +49,15 @@ export function expandGlob(pattern: string): string[] {
   return existsSync(root) ? walk(root) : [];
 }
 
+function readFiles(inputs: string[]): Array<{ file: string; text: string }> | null {
+  const names = [...new Set(inputs.flatMap((p) => (existsSync(p) ? [p] : expandGlob(p))))].sort();
+  if (!names.length) {
+    process.stderr.write(`No files match: ${inputs.join(' ')}\n`);
+    return null;
+  }
+  return names.map((file) => ({ file, text: readable(file, readFileSync(file, 'utf8')) }));
+}
+
 export function runConfirm(argv: string[]): number {
   const path = option(argv, '--ledger');
   const source = option(argv, '--source');
@@ -68,12 +83,8 @@ export async function runGate(argv: string[]): Promise<number> {
     process.stderr.write(GATE_HELP);
     return 2;
   }
-  const names = [...new Set(inputs.flatMap((p) => (existsSync(p) ? [p] : expandGlob(p))))].sort();
-  if (!names.length) {
-    process.stderr.write(`No files match: ${inputs.join(' ')}\n`);
-    return 2;
-  }
-  const files = names.map((file) => ({ file, text: readable(file, readFileSync(file, 'utf8')) }));
+  const files = readFiles(inputs);
+  if (!files) return 2;
   const ledger = readLedger(path);
   const total = files.reduce((n, f) => n + extractReferences(f.text).length, 0);
   let failures: Array<{ file: string; ref: Reference; verdict?: Verdict }> = unproven(files, ledger);
@@ -119,4 +130,38 @@ export async function runGate(argv: string[]): Promise<number> {
   }
   if (failures.length && !update) process.stdout.write(`\nRun the same command with --update, then fix what is left.\n`);
   return failures.length ? 1 : 0;
+}
+
+export async function runClaims(argv: string[]): Promise<number> {
+  const values: Record<string, string> = {};
+  const inputs: string[] = [];
+  const invalid = (message: string): number => {
+    process.stderr.write(`Error: ${message}\n\n${GATE_HELP}`);
+    return 2;
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a === '--help' || a === '-h') {
+      process.stdout.write(GATE_HELP);
+      return 0;
+    }
+    if (!a.startsWith('-')) inputs.push(a);
+    else if (!['--ledger', '--format', '--out'].includes(a)) return invalid(`unknown option ${a}`);
+    else if (!argv[i + 1] || argv[i + 1]!.startsWith('-')) return invalid(`${a} needs a value`);
+    else values[a] = argv[++i]!;
+  }
+  const { '--ledger': ledger, '--format': format = 'text', '--out': out } = values;
+  if (!inputs.length) return invalid('name at least one file or glob');
+  if (format !== 'text' && format !== 'json') return invalid(`--format must be text or json, not ${format}`);
+  if (ledger && !existsSync(ledger)) return invalid(`no ledger at ${ledger}`);
+  const files = readFiles(inputs);
+  if (!files) return 2;
+  const pairs = await pairClaims(files, ledger ? { ledger: readLedger(ledger) } : {});
+  const output = format === 'json' ? `${JSON.stringify(pairs, null, 2)}\n` : renderClaims(pairs);
+  if (!out) process.stdout.write(output);
+  else {
+    writeFileSync(out, output);
+    process.stdout.write(`Wrote ${pairs.length} references to ${out}\n`);
+  }
+  return 0;
 }
