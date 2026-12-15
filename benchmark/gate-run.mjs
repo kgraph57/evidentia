@@ -227,7 +227,7 @@ async function located(c) {
     volume: numberSpan(c.text, truth.volume, title, years),
     page: numberSpan(c.text, truth.firstPage, title, years),
     surname: surnameSpan(c.text, truth.authors[0], title),
-    journal: journalSpan(c.text, truth.journal, title),
+    journal: journalSpan(c.text, truth.journals?.[0], title),
   };
 }
 
@@ -268,7 +268,7 @@ function alter(kind, c, at, donors) {
   if (kind === 'journal') {
     if (!at.journal) return null;
     const own = fold(text.slice(at.journal.at, at.journal.end));
-    const donor = pick((d) => d.at.journal && fold(d.at.truth.journal ?? '') !== fold(at.truth.journal ?? '') && fold(d.c.text.slice(d.at.journal.at, d.at.journal.end)) !== own && d.c.text.slice(d.at.journal.at, d.at.journal.end));
+    const donor = pick((d) => d.at.journal && fold(d.at.truth.journals?.[0] ?? '') !== fold(at.truth.journals?.[0] ?? '') && fold(d.c.text.slice(d.at.journal.at, d.at.journal.end)) !== own && d.c.text.slice(d.at.journal.at, d.at.journal.end));
     return donor && splice(text, at.journal.at, at.journal.end, donor);
   }
   if (!at.title || at.title.at === 0) return null;
