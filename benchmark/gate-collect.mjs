@@ -102,10 +102,12 @@ function reasonToSkip(body) {
   if (attrs.match(/(?:publication|citation)-type="([^"]+)"/)?.[1] !== 'journal') return { reason: 'not a journal article' };
   const pmid = body.match(/<pub-id pub-id-type="pmid"[^>]*>\s*(\d+)\s*</)?.[1];
   if (!pmid) return { reason: 'no PMID in the XML' };
-  const namesRunIn = /<\/(?:name|string-name)>\s*<(?:name|string-name)\b|<\/surname><given-names|<\/given-names><surname/.test(inner);
-  const titleRunsIn = [...inner.matchAll(/<article-title\b[^>]*>([\s\S]*?)<\/article-title>\s*<source\b/g)].some(([, t]) => !/[.?!]\s*$/.test(t.replace(/<[^>]+>/g, '')));
-  const authorsRunIn = /[\p{L}\p{N}]$/u.test(inner.slice(0, Math.max(0, inner.indexOf('<article-title'))).replace(/<etal\s*\/>/g, ' et al.').replace(/<[^>]+>/g, '').trimEnd());
-  if (namesRunIn || titleRunsIn || authorsRunIn) return { reason: 'markup drops printed punctuation' };
+  const shown = inner.replace(/<etal\s*\/>/g, ' et al.').replace(/<(pub-id|uri|label|object-id|ext-link)\b[\s\S]*?<\/\1>/g, ' ');
+  const wordsJoined = /[\p{L}\p{N}](?:<\/[^>]+>)+(?:<[^/!][^>]*>)+[\p{L}\p{N}]/u.test(shown);
+  const namesRunIn = /<\/(?:name|string-name)>\s*<(?:name|string-name)\b/.test(shown);
+  const titleRunsIn = [...shown.matchAll(/<article-title\b[^>]*>([\s\S]*?)<\/article-title>\s*<source\b/g)].some(([, t]) => !/[.?!]\s*$/.test(t.replace(/<[^>]+>/g, '')));
+  const authorsRunIn = /[\p{L}\p{N}]$/u.test(shown.slice(0, Math.max(0, shown.indexOf('<article-title'))).replace(/<[^>]+>/g, '').trimEnd());
+  if (wordsJoined || namesRunIn || titleRunsIn || authorsRunIn) return { reason: 'markup drops printed punctuation' };
   const text = printed(inner);
   if (IDENTIFIER.test(text)) return { reason: 'identifier left after stripping' };
   if (text.length < 40) return { reason: 'shorter than 40 characters' };
