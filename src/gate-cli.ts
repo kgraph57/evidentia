@@ -10,9 +10,9 @@ export const GATE_HELP = `evidentia gate and claims: prove that each reference e
   evidentia gate <files or globs> --ledger <file> --update   Look up new references and record the ones that match
   evidentia confirm <key> --ledger <file> --source <url> --by <name>
                                                              Record a source a person opened (book, guideline, web page)
-  evidentia claims <files or globs> [--ledger <file>]        Put each sentence that cites a verified reference beside its abstract,
-                                                             and list its numbers that the abstract lacks. Without --ledger,
-                                                             verify each reference live. Exit 0
+  evidentia claims <files or globs> [--ledger <file>]        Put each sentence that cites a verified reference beside the paper's
+                                                             abstract, with the numbers in the sentence that the abstract lacks.
+                                                             Without --ledger, verify each reference live. Exit 0
 Options
   --report <file>        gate: write every failure with the correct reference as JSON
   --adopt-legacy         gate: record today's non-article references as "legacy", for the first run only
