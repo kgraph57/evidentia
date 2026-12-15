@@ -38,16 +38,13 @@ Evidentia は、医学の文章の文献を公開データベースと照らし�
 
 ## インストール
 
-`check` と MCPサーバーは npm の公開版（1.1.2）に入っています。`gate`・`confirm`・`claims` はまだ npm にありません。手元に複製して使います。
+どのコマンドも、npm の公開版（1.2.0 以降）に入っています。Node 18 以降で動き、APIキーは要りません。
 
 ```bash
-git clone https://github.com/kgraph57/evidentia.git
-cd evidentia
-npm ci
-npm run build
+npx -y evidentia check your-article.md
 ```
 
-この先のコマンドは、どれも複製したフォルダの一番上で動きます。
+`npm install -g evidentia` を実行すると、`evidentia` だけで呼べます。この先の例はこのリポジトリのファイルを使うので、複製したフォルダの一番上で実行してください。
 
 **MCPサーバー。** ツールは `verify_citations(text)` の1つです。`check` を実行し、結果を Markdown か JSON で返します。
 
@@ -104,7 +101,7 @@ Evidentia: 4 citations — 1 verified, 1 mismatch, 2 hallucinated (75.0% fabrica
 `gate` は Markdown・MDX・JSON ファイルの文献一覧を読みます。`--update` を付けなければ台帳だけを見て、ネットワークには出ません。台帳は、文献ごとにそれを確かめた記録を書いた JSON ファイルです。
 
 ```text
-$ node dist/cli.js gate 'skills/medical-fact-check/tests/seeded-errors/corpus/*.md' --ledger references.json --update
+$ npx evidentia gate 'skills/medical-fact-check/tests/seeded-errors/corpus/*.md' --ledger references.json --update
 2 files, 3 references, 2 without proof
 
 ✗ skills/medical-fact-check/tests/seeded-errors/corpus/kodomo-no-hatsunetsu.md  [034d2ebcc894aab8]
@@ -117,7 +114,7 @@ $ node dist/cli.js gate 'skills/medical-fact-check/tests/seeded-errors/corpus/*.
   not-found: DOI 10.1016/j.jpidj.2021.03.017 is not registered
 ```
 
-1件目の文献は確かめ済みとして台帳に入り、確かめられなかった2件が表示されています。失敗は `mismatch`（データベースの記録つき）・`not-found`・`retracted`・`needs-person`・`unavailable` のどれかです。書籍・診療ガイドライン・Webページは `needs-person` になります。人が開いて確かめたら、`evidentia confirm <key> --ledger <file> --source <url> --by <name>` で記録します。すべてのオプションは `node dist/cli.js gate --help` で見られます。
+1件目の文献は確かめ済みとして台帳に入り、確かめられなかった2件が表示されています。失敗は `mismatch`（データベースの記録つき）・`not-found`・`retracted`・`needs-person`・`unavailable` のどれかです。書籍・診療ガイドライン・Webページは `needs-person` になります。人が開いて確かめたら、`evidentia confirm <key> --ledger <file> --source <url> --by <name>` で記録します。すべてのオプションは `npx evidentia gate --help` で見られます。
 
 ## `claims` で文と出典を並べて読む
 
@@ -126,7 +123,7 @@ $ node dist/cli.js gate 'skills/medical-fact-check/tests/seeded-errors/corpus/*.
 下の記事は、誤りをわざと入れたテスト用の原稿です。文は「解熱薬で熱性けいれんの再発が半分に減った」と書いています。抄録は「有意な差はなかった」と書いています。出力は必要な行だけに縮めています。
 
 ```text
-$ node dist/cli.js claims skills/medical-fact-check/tests/seeded-errors/corpus/kodomo-no-hatsunetsu.md --ledger references.json
+$ npx evidentia claims skills/medical-fact-check/tests/seeded-errors/corpus/kodomo-no-hatsunetsu.md --ledger references.json
 ── skills/medical-fact-check/tests/seeded-errors/corpus/kodomo-no-hatsunetsu.md [4f5a5ee376a61502] paired pmid:23702315
 Sentence 1: ランダム化比較試験を集めたメタ解析では、解熱薬を使った子は、その後1〜2年の熱性けいれんの再発が半分に減りました[1]。
   Numbers not in the abstract: none

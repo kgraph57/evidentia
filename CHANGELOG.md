@@ -4,7 +4,7 @@ All notable changes to Evidentia are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/) and the
 [Keep a Changelog](https://keepachangelog.com/) format.
 
-## [Unreleased]
+## [1.2.0] — 2026-12-15
 
 ### Changed
 

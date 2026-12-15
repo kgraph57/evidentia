@@ -42,16 +42,13 @@ The `medical-fact-check` skill runs `gate` and `claims` inside a 10-step check a
 
 ## Install
 
-`check` and the MCP server are in the npm release (1.1.2). `gate`, `confirm` and `claims` are not on npm yet. Run them from a clone:
+Every command is in the npm release from 1.2.0. It needs Node 18 or later and no API key.
 
 ```bash
-git clone https://github.com/kgraph57/evidentia.git
-cd evidentia
-npm ci
-npm run build
+npx -y evidentia check your-article.md
 ```
 
-Every command below runs from the root of that clone.
+`npm install -g evidentia` puts `evidentia` on the path. The examples below use files from this repository, so run them from a clone.
 
 **MCP server.** The server has one tool, `verify_citations(text)`. It runs `check` and returns the report as Markdown or JSON.
 
@@ -108,7 +105,7 @@ One citation is correct. One DOI does not exist. One PMID opens an unrelated pap
 The gate reads the reference lists in Markdown, MDX and JSON files. Without `--update` it reads only the ledger and makes no network call. The ledger is a JSON file that maps each reference to the record that proved it.
 
 ```text
-$ node dist/cli.js gate 'skills/medical-fact-check/tests/seeded-errors/corpus/*.md' --ledger references.json --update
+$ npx evidentia gate 'skills/medical-fact-check/tests/seeded-errors/corpus/*.md' --ledger references.json --update
 2 files, 3 references, 2 without proof
 
 ✗ skills/medical-fact-check/tests/seeded-errors/corpus/kodomo-no-hatsunetsu.md  [034d2ebcc894aab8]
@@ -121,7 +118,7 @@ $ node dist/cli.js gate 'skills/medical-fact-check/tests/seeded-errors/corpus/*.
   not-found: DOI 10.1016/j.jpidj.2021.03.017 is not registered
 ```
 
-The gate recorded the first reference as verified and printed the two it could not prove. Each failure is `mismatch` (with the registry record), `not-found`, `retracted`, `needs-person` or `unavailable`. A book, a guideline or a web page is `needs-person`. After a person opens it, `evidentia confirm <key> --ledger <file> --source <url> --by <name>` records it. Run `node dist/cli.js gate --help` for every option.
+The gate recorded the first reference as verified and printed the two it could not prove. Each failure is `mismatch` (with the registry record), `not-found`, `retracted`, `needs-person` or `unavailable`. A book, a guideline or a web page is `needs-person`. After a person opens it, `evidentia confirm <key> --ledger <file> --source <url> --by <name>` records it. Run `npx evidentia gate --help` for every option.
 
 ## Read each sentence beside its source with `claims`
 
@@ -130,7 +127,7 @@ The gate recorded the first reference as verified and printed the two it could n
 The article below is a test fixture with planted errors. Its sentence says that antipyretics halved the recurrence of febrile seizures. The abstract says there was no significant difference. This output is trimmed to the lines that matter.
 
 ```text
-$ node dist/cli.js claims skills/medical-fact-check/tests/seeded-errors/corpus/kodomo-no-hatsunetsu.md --ledger references.json
+$ npx evidentia claims skills/medical-fact-check/tests/seeded-errors/corpus/kodomo-no-hatsunetsu.md --ledger references.json
 ── skills/medical-fact-check/tests/seeded-errors/corpus/kodomo-no-hatsunetsu.md [4f5a5ee376a61502] paired pmid:23702315
 Sentence 1: ランダム化比較試験を集めたメタ解析では、解熱薬を使った子は、その後1〜2年の熱性けいれんの再発が半分に減りました[1]。
   Numbers not in the abstract: none

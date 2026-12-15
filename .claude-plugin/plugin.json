@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "evidentia",
   "displayName": "Evidentia — Medical Evidence & Citation Audit",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "Pre-publication evidence audit for medical and health content. Catches AI-fabricated DOIs, PMIDs, arXiv IDs, and trial registrations; fills a claim ledger; then grades with a 15-criteria rubric and an adversarial KILL gate (A–F report).",
   "author": {
     "name": "Ken Okamoto, MD"
