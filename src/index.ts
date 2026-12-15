@@ -18,6 +18,7 @@ export type {
 export { extractCitations } from './extract.ts';
 export { verifyCitation } from './verify.ts';
 export { renderMarkdown, renderText } from './report.ts';
+export { pairClaims, renderClaims, type Abstract, type ClaimPair, type SourceLookup } from './claims.ts';
 
 /** Run a bounded number of async tasks concurrently, preserving input order. */
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
