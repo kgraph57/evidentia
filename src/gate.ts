@@ -35,7 +35,7 @@ export type Verdict =
 
 export const DOI = /\b10\.\d{4,9}\/[-._;()/:a-zA-Z0-9<>]+/;
 const PMID = /(?:PMID[:：]?\s*|pubmed\.ncbi\.nlm\.nih\.gov\/)(\d{4,8})(?!\d)/i;
-const PAGE = String.raw`(?<page>[A-Za-z]{0,3}\d+)`;
+const PAGE = String.raw`(?<page>[A-Za-z]{0,3}\d+(?:\.e\d+)?)`;
 const YEAR = String.raw`(?<year>(?:19|20)\d{2})`;
 const MONTH = String.raw`\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?`;
 const VOLUME = String.raw`(?<!${MONTH}\s)(?<volume>\d{1,4})(?:\s*Suppl\.?\s*\d*)?`;
@@ -252,6 +252,7 @@ function writtenAuthors(raw: string, title: Span | null): { names: string[]; tai
   const source = label ?? (title ? raw.slice(0, title.start) : raw.match(/^[^.]{3,300}\./)?.[0] ?? '');
   if (!label && /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(source)) return { names: [], tail: 0, leading: false };
   const read = (list: string): string[] => list
+    .replace(/\bet\s+al\b[^]*$/i, ' ')
     .split(/,|;|&|、|／|\band\b/)
     .map((p) => p.replace(/\bet\s+al\b\.?|ほか|他$|\([^)]*\)/gi, ' ').split(/\s+/).filter((w) => w && !/^(?:[A-Z]{1,4}|[A-Z](?:\.?[-‐][A-Z]|\.[A-Z])*\.?|(?:[A-Z]\.)+|Jr\.?|Sr\.?|II+|\d+\w*)[.]?$/.test(w)).join(' ').replace(/[.:\s-]+$/, '').trim())
     .filter((p) => /^\p{Lu}|^(?:de|van|von|der|den|la|le|el|al|di|da|dos|ten|te)\s/iu.test(p) && p.length > 1 && p.split(/\s+/).length < 5 && !CORPORATE.test(p));
@@ -375,6 +376,10 @@ export async function verifyReference(ref: Reference, lookup: Lookup): Promise<V
     .map((r) => ({ r, d: compare(ref.raw, r), t: titleMatches(ref.raw, r.title) }))
     .filter((x) => x.t)
     .sort((a, b) => a.d.length - b.d.length)[0];
+  const place = locate(ref.raw);
+  const lead = writtenAuthors(ref.raw, null).names[0];
+  const offTitle = !near && place?.volume && lead ? found.map(filled).find((r) => r.volume === place.volume && r.years.includes(Number(place.year)) && r.authors[0] && sameSurname(lead, r.authors[0]) && compare(ref.raw, r).every((d) => d === 'title')) : undefined;
+  if (offTitle) return { status: 'mismatch', problems: [...problems, 'title'], correct: formatRecord(offTitle), id: offTitle.id };
   const opened = [byPmid, byDoi].map((x) => x && filled(x)).find((x) => x && !compare(ref.raw, x).some((d) => /^(?:authors|first author|volume|page|year|no title)/.test(d)) && normalize(ref.raw).split(' ').includes(surname(x.authors[0] ?? '-')));
   if (!near && opened) return { status: 'mismatch', problems: [...problems, ...compare(ref.raw, opened)], correct: formatRecord(opened), id: opened.id };
   const sameFirstAuthor = near && !near.d.some((d) => d.startsWith('first author')) && (near.d.length < 2 || !near.d.some((d) => d.startsWith('authors')));

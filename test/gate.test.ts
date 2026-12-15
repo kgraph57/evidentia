@@ -418,3 +418,18 @@ test('confirm records into a ledger file that exists but is empty', () => {
   assert.equal(runConfirm(['0123456789abcdef', '--ledger', ledger, '--source', 'https://example.org/guideline', '--by', 'editor']), 0);
   assert.equal(JSON.parse(readFileSync(ledger, 'utf8'))['0123456789abcdef'].status, 'confirmed');
 });
+
+test('a title that starts with The after et al. does not turn The into an author', async () => {
+  const burden: PaperRecord = { id: 'pmid:14635557', pmid: '14635557', title: 'Initial burden of disease estimates for South Africa, 2000.', authors: ['Bradshaw D', 'Groenewald P', 'Laubscher R', 'Nannan N', 'Nojilana B', 'Norman R'], years: [2003], volume: '93', issue: '9', firstPage: '682' };
+  assert.deepEqual(await verify('Bradshaw D, Groenewald P, Laubscher R, et al. The initial burden of disease estimates for South Africa. S Afr Med J. 2003;93(9):682–688.', burden), { status: 'verified', id: 'pmid:14635557' });
+});
+
+test('a paper found by author, year and volume with one title word off is a mismatch that shows the record, not a paper that does not exist', async () => {
+  const nocardiosis: PaperRecord = { id: 'pmid:36526261', pmid: '36526261', title: 'Risk Factors and Outcomes of Nocardiosis in Hematopoietic Stem Cell Transplantation Recipients.', authors: ['Yetmar ZA', 'Thoendel MJ', 'Bosch W', 'Seville MT', 'Hogan WJ', 'Beam E'], years: [2023], volume: '29', issue: '3', firstPage: '206.e1' };
+  const v = await verify('Yetmar ZA, Thoendel MJ, Bosch W, Seville MT, Hogan WJ, Beam E. Risk factors and outcomes of nocardiosis in hematopoietic stem cell transplant recipients. Transplant Cell Ther 2023; 29:206.e1–e7.', nocardiosis);
+  assert.equal(v.status, 'mismatch');
+  assert.deepEqual((v as { problems: string[] }).problems, ['title']);
+  assert.match((v as { correct: string }).correct, /Transplantation Recipients/);
+  const other: PaperRecord = { ...nocardiosis, id: 'pmid:1', pmid: '1', title: 'Cytomegalovirus after transplantation.', authors: ['Yetmar ZA'], volume: '30' };
+  assert.equal((await verify('Yetmar ZA, Thoendel MJ. Risk factors and outcomes of nocardiosis in hematopoietic stem cell transplant recipients. Transplant Cell Ther 2023; 29:206.e1–e7.', other)).status, 'not-found');
+});
