@@ -251,6 +251,15 @@ test('Vancouver with a colon after the year is an article compared on year, volu
   assert.deepEqual(compare(ratio, surgery), []);
 });
 
+test('a supplement written between volume and issue is read', () => {
+  const suppl = 'Delany‐Moretlwe S, Flexner C, Bauermeister JA. Advancing use of long‐acting and extended delivery HIV prevention and treatment regimens. J Int AIDS Soc. 2023;26 Suppl 2(Suppl 2):e26126.';
+  const regimens: PaperRecord = { id: 'x', title: 'Advancing use of long-acting and extended delivery HIV prevention and treatment regimens.', authors: ['Delany-Moretlwe S', 'Flexner C', 'Bauermeister JA'], years: [2023], volume: '26 Suppl 2', issue: 'Suppl 2', firstPage: 'e26126' };
+  assert.equal(kindOf(suppl), 'article');
+  assert.deepEqual(compare(suppl, regimens), []);
+  assert.deepEqual(compare(suppl.replace('2023;26', '2023;27'), regimens), ['volume: 27']);
+  assert.deepEqual(compare(suppl.replace('e26126', 'e26162'), regimens), ['page: e26162']);
+});
+
 test('a legacy entry never covers a journal article', () => {
   const text = '## References\n- Russell KF, et al. Glucocorticoids for croup. Cochrane Database Syst Rev. 2011;(1):CD001955.';
   const [ref] = extractReferences(text);
