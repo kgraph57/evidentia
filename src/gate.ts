@@ -157,6 +157,7 @@ interface Span { start: number; end: number; coverage: number; missing: string[]
 const SMALL = new Set(['a', 'an', 'the', 'of', 'and', 'or', 'in', 'on', 'for', 'to', 'with', 'by', 'from', 'at', 'as', 'is', 'are', 'vs', 'versus']);
 /** British and American spelling, and plurals, are the same word. */
 const spelling = (w: string): string => w.replace(/ise(d|s|r)?$|yse(d|s)?$/, (m) => m.replace('s', 'z')).replace(/isation/, 'ization').replace(/ising$/, 'izing').replace(/aem/g, 'em').replace(/aed/g, 'ed').replace(/oed/g, 'ed').replace(/our(s|al)?$/, 'or$1').replace(/(?<=[a-z]{3})s$/, '');
+const contentWords = (s: string): string[] => normalize(s).split(' ').map(spelling).filter((w) => w && !SMALL.has(w));
 
 /** Find where a record's title sits inside the written reference. */
 function locateTitle(raw: string, title: string): Span | null {
@@ -189,8 +190,8 @@ function titleMatches(raw: string, title: string): Span | null {
     const short = locateTitle(raw, main);
     if (short && short.coverage >= 0.99) {
       const after = raw.slice(short.end).match(/^\s*[:：]\s*([^.]{12,})/)?.[1];
-      const rest = title.slice(main.length);
-      if (!after || normalize(rest).startsWith(normalize(after).split(' ').slice(0, 3).join(' '))) return short;
+      const rest = contentWords(title.slice(main.length));
+      if (!after || contentWords(after).slice(0, rest.length).every((w, i) => w === rest[i])) return short;
     }
   }
   return openingOf(raw, title);
@@ -202,12 +203,16 @@ function inserted(raw: string, span: Span, title: string): boolean {
   return normalize(raw.slice(span.start, span.end)).split(' ').map(spelling).every((w) => own.has(w) || SMALL.has(w) || [...own].some((o) => o.includes(w) || w.includes(o)));
 }
 
-/** A long title written only up to a natural stop. At least six words, exact, and nothing invented after them. */
+/** A long title written only up to a natural stop. At least six words, exact, and what follows up to the next full stop does not go on with the title's other words. */
 function openingOf(raw: string, title: string): Span | null {
   const t = normalize(title).split(' ');
   for (let n = t.length - 1; n >= Math.max(6, Math.ceil(t.length * 0.4)); n--) {
     const part = locateTitle(raw, t.slice(0, n).join(' '));
-    if (part && part.coverage >= 0.99) return /^\s*(?:[.．。,、:：;?!…)"”」』*_〔[（(]|$|[-—]\s)/.test(raw.slice(part.end)) ? part : null;
+    if (!part || part.coverage < 0.99) continue;
+    const next = raw.slice(part.end);
+    const rest = new Set(contentWords(t.slice(n).join(' ')));
+    const continued = contentWords(next.split(/[.．。?？!](?:\s|$)/)[0]!).some((w) => rest.has(w));
+    return /^\s*(?:[.．。,、:：;?!…)"”」』*_〔[（(]|$|[-—]\s)/.test(next) && !continued ? part : null;
   }
   return null;
 }

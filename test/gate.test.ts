@@ -12,6 +12,8 @@ const febrile: PaperRecord = { id: 'pmid:30776077', title: 'A Clinical Predictio
 const estrogen: PaperRecord = { id: 'pmid:10954759', doi: '10.1056/nejm200008243430801', title: 'Effects of estrogen replacement on the progression of coronary-artery atherosclerosis.', authors: ['Herrington DM'], years: [2000], volume: '343', issue: '8', firstPage: '522' };
 const dayCare: PaperRecord = { id: 'pmid:10954761', doi: '10.1056/nejm200008243430803', title: 'Siblings, day-care attendance, and the risk of asthma and wheezing during childhood.', authors: ['Ball TM', 'Castro-Rodriguez JA'], years: [2000], volume: '343', issue: '8', firstPage: '538' };
 const daviesPubmed: PaperRecord = { id: 'pmid:30002074', pmid: '30002074', doi: '10.1136/bmj.k601', title: 'Reading Mendelian randomisation studies: a guide, glossary, and checklist for clinicians.', authors: ['Davies NM', 'Holmes MV', 'Davey Smith G'], years: [2018], volume: '362', firstPage: 'k601' };
+const friston: PaperRecord = { id: 'pmid:10988040', pmid: '10988040', title: 'Nonlinear responses in fMRI: the Balloon model, Volterra kernels, and other hemodynamics.', authors: ['Friston KJ', 'Mechelli A', 'Turner R', 'Price CJ'], years: [2000], volume: '12', issue: '4', firstPage: '466' };
+const parvovirus: PaperRecord = { id: 'pmid:x', title: 'Human parvovirus B19: a review of clinical and epidemiological aspects in Brazil.', authors: ['Garcia RCNC', 'Leon LAA'], years: [2021], volume: '16', issue: '1', firstPage: '37' };
 const daviesCrossref: PaperRecord = { id: 'doi:10.1136/bmj.k601', doi: '10.1136/bmj.k601', title: 'Reading Mendelian randomisation studies: a guide, glossary, and checklist for clinicians', authors: ['Davies', 'Holmes', 'Davey Smith'], years: [2018], firstPage: 'k601' };
 
 const lookup = (...records: PaperRecord[]): Lookup => ({
@@ -120,6 +122,19 @@ test('a record that carries the year vouches for it when an ahead-of-print recor
   const final: PaperRecord = { id: 'doi:10.1016/j.clgc.2017.09.002', doi: '10.1016/j.clgc.2017.09.002', title: 'Characterization of Glomus Tumors of the Kidney', authors: ['Li', 'Petros', 'Davis', 'Ward'], years: [2018], volume: '16', issue: '1', firstPage: 'e253' };
   const v = await verify('Li R, Petros FG, Davis Jr CJ, Ward JF. Characterization of glomus tumors of the kidney. Clin Genitourin Cancer. 2018;16(1):e253–56.', aheadOfPrint, final);
   assert.equal(v.status, 'verified');
+});
+
+test('a word changed late in the subtitle is caught', async () => {
+  for (const [line, record] of [
+    ['Davies NM, Holmes MV, Davey Smith G. Reading Mendelian randomisation studies: A guide, glossary, and nonlinear for clinicians. BMJ. 2018;362:k601.', daviesPubmed],
+    ['Friston KJ, Mechelli A, Turner R et al. Nonlinear responses in fMRI: the Balloon model, Reading kernels, and other hemodynamics. Neuroimage 2000; 12: 466–77.', friston],
+  ] as const) assert.notEqual((await verify(line, record)).status, 'verified', line);
+});
+
+test('a subtitle cut short, or a title cut short before the journal, still verifies', async () => {
+  assert.equal((await verify('Friston KJ, Mechelli A, Turner R et al. Nonlinear responses in fMRI: the Balloon model, Volterra kernels. Neuroimage 2000; 12: 466–77.', friston)).status, 'verified');
+  assert.equal((await verify('Friston KJ, Mechelli A, Turner R et al. Nonlinear responses in fMRI: the Balloon model, Neuroimage 2000; 12: 466–77.', friston)).status, 'verified');
+  assert.equal((await verify('Garcia RCNC, Leon LAA. Human parvovirus B19: a review of clinical and epidemiological aspects. Future Microbiol. 2021;16(1):37-50.', parvovirus)).status, 'verified');
 });
 
 test('a committee as author is not taken for an invented person', () => {
