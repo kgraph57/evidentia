@@ -35,23 +35,24 @@ export type Verdict =
 
 export const DOI = /\b10\.\d{4,9}\/[-._;()/:a-zA-Z0-9<>]+/;
 const PMID = /(?:PMID[:：]?\s*|pubmed\.ncbi\.nlm\.nih\.gov\/)(\d{4,8})(?!\d)/i;
-const PAGE = String.raw`([A-Za-z]{0,3}\d+)`;
-const YEAR = String.raw`((?:19|20)\d{2})`;
-const ISSUE = String.raw`(?:[(（]([^)）]{1,20})[)）])?`;
-const LOCATORS: Array<[RegExp, (m: RegExpMatchArray) => Omit<Locator, 'text'>]> = [
-  [new RegExp(String.raw`\b${YEAR}\b[^;:\d]{0,14}(?:\d{1,2}(?:\s*[-–]\s*\d{1,2})?\s*)?;\s*(\d{1,4})\s*${ISSUE}\s*[:：]\s*${PAGE}`), (m) => ({ year: m[1]!, volume: m[2], issue: m[3], page: m[4]! })],
-  [new RegExp(String.raw`\b${YEAR}\s*;\s*\((\d{1,3})\)\s*[:：]\s*${PAGE}`), (m) => ({ year: m[1]!, issue: m[2], page: m[3]! })],
-  [new RegExp(String.raw`\(${YEAR}[a-z]?(?:,[^)]*)?\)[^]*?,\s*(\d{1,4})\s*${ISSUE}\s*,\s*(?:pp?\.?\s*)?${PAGE}(?=\s*[-–.•]|\s*$)`), (m) => ({ year: m[1]!, volume: m[2], issue: m[3], page: m[4]! })],
-  [new RegExp(String.raw`(?<![\d.:])(\d{1,4})\s*${ISSUE}\s*[:：]\s*${PAGE}(?:\s*[-–]\s*\w+)?\s*[,，、.]?\s*[(（]?${YEAR}(?!\d)`), (m) => ({ volume: m[1], issue: m[2], page: m[3]!, year: m[4]! })],
+const PAGE = String.raw`(?<page>[A-Za-z]{0,3}\d+)`;
+const YEAR = String.raw`(?<year>(?:19|20)\d{2})`;
+const VOLUME = String.raw`(?<volume>\d{1,4})`;
+const ISSUE = String.raw`(?:[(（](?<issue>[^)）]{1,20})[)）])?`;
+const LOCATORS: RegExp[] = [
+  new RegExp(String.raw`\b${YEAR}\b[^;:\d]{0,14}(?:\d{1,2}(?:\s*[-–]\s*\d{1,2})?\s*)?;\s*${VOLUME}\s*${ISSUE}\s*[:：]\s*${PAGE}`),
+  new RegExp(String.raw`\b${YEAR}\s*;\s*\((?<issue>\d{1,3})\)\s*[:：]\s*${PAGE}`),
+  new RegExp(String.raw`\(${YEAR}[a-z]?(?:,[^)]*)?\)[^]*?,\s*${VOLUME}\s*${ISSUE}\s*,\s*(?:pp?\.?\s*)?${PAGE}(?=\s*[-–.•]|\s*$)`),
+  new RegExp(String.raw`(?<![\d.:])${VOLUME}\s*${ISSUE}\s*[:：]\s*${PAGE}(?:\s*[-–]\s*\w+)?\s*[,，、.]?\s*[(（]?${YEAR}(?!\d)`),
 ];
 
 interface Locator { text: string; year: string; volume?: string; issue?: string; page: string }
 
 /** Year, volume, issue and page, in Vancouver, APA, Cochrane or year-last order. */
 function locate(raw: string): Locator | null {
-  for (const [pattern, read] of LOCATORS) {
+  for (const pattern of LOCATORS) {
     const m = raw.match(pattern);
-    if (m) return { text: m[0], ...read(m) };
+    if (m?.groups) return { text: m[0], year: m.groups.year!, volume: m.groups.volume, issue: m.groups.issue, page: m.groups.page! };
   }
   return null;
 }
