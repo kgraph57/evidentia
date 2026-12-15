@@ -433,3 +433,20 @@ test('a paper found by author, year and volume with one title word off is a mism
   const other: PaperRecord = { ...nocardiosis, id: 'pmid:1', pmid: '1', title: 'Cytomegalovirus after transplantation.', authors: ['Yetmar ZA'], volume: '30' };
   assert.equal((await verify('Yetmar ZA, Thoendel MJ. Risk factors and outcomes of nocardiosis in hematopoietic stem cell transplant recipients. Transplant Cell Ther 2023; 29:206.e1–e7.', other)).status, 'not-found');
 });
+
+test('a reference with a very long author list is compared from its first author, not from a window around the pages', async () => {
+  const many = Array.from({ length: 80 }, (_, i) => `Coauthor${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}son`);
+  const landscape: PaperRecord = { id: 'pmid:29489754', pmid: '29489754', title: 'The landscape of genomic alterations across childhood cancers.', authors: ['Gröbner SN', ...many.map((n) => `${n} X`), 'Pfister SM'], years: [2018], volume: '555', issue: '7696', firstPage: '321' };
+  const line = `- S. N. Gröbner, ${many.map((n) => `X. ${n}`).join(', ')}, S. M. Pfister, The landscape of genomic alterations across childhood cancers. Nature 555, 321–327 (2018).`;
+  assert.ok(line.length > 900);
+  const ref = extractReferences(`## References\n\n${line}`)[0]!;
+  assert.deepEqual(await verifyReference(ref, lookup(landscape)), { status: 'verified', id: 'pmid:29489754' });
+});
+
+test('a title word written in two parts, or two title words written as one, still matches', async () => {
+  const atpd: PaperRecord = { id: 'pmid:33947875', pmid: '33947875', title: 'atpD gene sequencing, multidrug resistance traits, virulence-determinants, and antimicrobial resistance genes of emerging XDR and MDR-Proteus mirabilis.', authors: ['Algammal AM', 'Hashem HR'], years: [2021], volume: '11', issue: '1', firstPage: '9476' };
+  assert.equal((await verify('Algammal, A. M., & Hashem, H. R. (2021). atp D gene sequencing, multidrug resistance traits, virulence‐determinants, and antimicrobial resistance genes of emerging XDR and MDR‐Proteus mirabilis. Scientific Reports, 11(1), 9476.', atpd)).status, 'verified');
+  const care: PaperRecord = { id: 'pmid:2', pmid: '2', title: 'Barriers to health care access among older adults in rural areas.', authors: ['Smith J', 'Jones L'], years: [2019], volume: '12', issue: '3', firstPage: '45' };
+  assert.equal((await verify('Smith J, Jones L. Barriers to healthcare access among older adults in rural areas. J Rural Health. 2019;12(3):45-52.', care)).status, 'verified');
+  assert.notEqual((await verify('Smith J, Jones L. Barriers to dental access among older adults in rural areas. J Rural Health. 2019;12(3):45-52.', care)).status, 'verified');
+});

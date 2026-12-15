@@ -135,7 +135,7 @@ export function extractReferences(text: string): Reference[] {
       const listed = (section || card) && /^\s*(?:[-*]\s|\[?\d{1,3}[\].)]|【\d+】)/.test(piece) && normalize(piece).length > 12;
       const isArticle = Boolean(doi || pmid || locate(piece) || (listed && namesPaper(piece.replace(/^\s*(?:[-*•]\s*|\[?\d{1,3}[\].)]\s*|【\d+】)/, ''))));
       if (!isArticle && !listed) continue;
-      const raw = piece.length > 900 ? windowAround(piece, doi ?? pmid ?? locate(piece)?.text ?? '') : piece;
+      const raw = piece.length > 900 && !listed ? windowAround(piece, doi ?? pmid ?? locate(piece)?.text ?? '') : piece;
       const body = raw.replace(/^\s*(?:[-*]\s+|\[?\d{1,3}[\].)]\s*|【\d+】)/, '');
       const key = createHash('sha256').update(normalize(body)).digest('hex').slice(0, 16);
       if (seen.has(key)) continue;
@@ -164,22 +164,25 @@ const SMALL = new Set(['a', 'an', 'the', 'of', 'and', 'or', 'in', 'on', 'for', '
 const spelling = (w: string): string => w.replace(/ise(d|s|r)?$|yse(d|s)?$/, (m) => m.replace('s', 'z')).replace(/isation/, 'ization').replace(/ising$/, 'izing').replace(/aem/g, 'em').replace(/aed/g, 'ed').replace(/oed/g, 'ed').replace(/our(s|al)?$/, 'or$1').replace(/(?<=[a-z]{3})s$/, '');
 const contentWords = (s: string): string[] => normalize(s).split(' ').map(spelling).filter((w) => w && !SMALL.has(w));
 
-/** Find where a record's title sits inside the written reference. */
+/** Find where a record's title sits inside the written reference. A word written in two parts, or two words written as one, counts as written. */
 function locateTitle(raw: string, title: string): Span | null {
   const words = [...raw.matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu)].map((m) => ({ w: spelling(squash(m[0])), at: m.index, end: m.index + m[0].length })).filter((x) => x.w);
   const t = normalize(title).split(' ').filter(Boolean).map(spelling);
   if (!t.length) return null;
+  const width = (j: number, k: number): number => (words[j]!.w === t[k] ? 1 : j + 1 < words.length && words[j]!.w + words[j + 1]!.w === t[k] ? 2 : 0);
+  const joins = (j: number, k: number): boolean => k + 1 < t.length && words[j]!.w === t[k]! + t[k + 1]!;
   let best: Span | null = null;
   for (let s = 0; s < words.length; s++) {
-    if (words[s]!.w !== t[0] && words[s]!.w !== t[1]) continue;
+    if (!width(s, 0) && !joins(s, 0) && words[s]!.w !== t[1]) continue;
     let i = s;
     let hit = 0;
     let last = s;
     const missing: string[] = [];
     for (let k = 0; k < t.length && i < words.length; k++) {
       let j = i;
-      while (j < words.length && j < i + 4 && words[j]!.w !== t[k]) j++;
-      if (j < words.length && words[j]!.w === t[k]) { hit++; last = j; i = j + 1; } else missing.push(t[k]!);
+      while (j < words.length && j < i + 4 && !width(j, k) && !joins(j, k)) j++;
+      const n = j < words.length ? width(j, k) : 0;
+      if (n) { hit++; last = j + n - 1; i = j + n; } else if (j < words.length && joins(j, k)) { hit += 2; last = j; i = j + 1; k++; } else missing.push(t[k]!);
     }
     const coverage = hit / Math.max(t.length, last - s + 1);
     if (!best || coverage > best.coverage) best = { start: words[s]!.at, end: words[last]!.end, coverage, missing };

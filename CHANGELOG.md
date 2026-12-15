@@ -18,6 +18,8 @@ All notable changes to Evidentia are documented here. This project adheres to
 - Correct author lists are no longer blocked: hyphenated initials with a full stop (`Lin, J.‐S.`), an APA ellipsis before the last author (`Edwards, A. D., …, Rueckert, D.`), and a registry or a project as a group author (`Kcgh‐Csc Registry`, `ICGC PedBrain-Seq Project`).
 - **A real paper with one title word off is a mismatch, not a paper that does not exist.** When a record agrees on first author, year and volume and only the title differs, the gate now reports `title` and shows the record. It said `not-found` before.
 - A first page written as `206.e1` is read whole, and `The` at the start of a title after `et al.` is no longer read as an author.
+- A title word written in two parts (`atp D` for `atpD`), or two title words written as one (`healthcare` for `health care`), no longer makes the title a mismatch.
+- A reference-list entry longer than 900 characters is compared whole. It was cut to a window around its pages, so a long author list lost its first author and was reported as `first author`. The key of such an entry changes, so run `gate --update` once.
 
 ## [1.2.0] — 2026-12-15
 
