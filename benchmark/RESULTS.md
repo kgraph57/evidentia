@@ -24,8 +24,9 @@ The weekly CI job runs the benchmark with the live tests and fails below 100%.
 | --- | --- | ---: | ---: | ---: | ---: |
 | 2026-12-15 | 1.2.0 | 400 | 359 (89.8%) | 0 | 41 (10.3%) |
 | 2026-12-16 | 22ca3ff, unreleased | 400 | 378 (94.5%) | 0 | 22 (5.5%) |
+| 2026-12-16 | 6138d61, unreleased, compares the journal | 400 | 378 (94.5%) | 0 | 22 (5.5%) |
 
-A blocked reference is one the gate reports as `mismatch`, `not-found` or `needs-person`. Blocked does not mean the gate was wrong. Reference lists written by people hold errors, so each of the 22 blocked references of the second run was read against the registry record:
+A blocked reference is one the gate reports as `mismatch`, `not-found` or `needs-person`. Blocked does not mean the gate was wrong. Reference lists written by people hold errors, so each of the 22 blocked references of the second run was read against the registry record. The third run blocked the same 22, and comparing the journal blocked no reference that the second run verified.
 
 | What the reading found | References |
 | --- | ---: |
@@ -38,29 +39,31 @@ A blocked reference is one the gate reports as `mismatch`, `not-found` or `needs
 
 ### Altered copies: how often a changed reference still verifies
 
-Each copy changes one thing in a reference that 1.2.0 verified. Both engines read the same 1,034 texts ([gate-altered.jsonl](gate-altered.jsonl)). A miss is a copy that came back `verified`.
+Each copy changes one thing in a reference that 1.2.0 verified. All three engines read the same 1,034 texts ([gate-altered.jsonl](gate-altered.jsonl)). A miss is a copy that came back `verified`.
 
-| What was changed | Copies | Missed by 1.2.0 | Missed by 22ca3ff |
-| --- | ---: | ---: | ---: |
-| Year | 150 | 2 (1.3%) | 0 |
-| Volume | 147 | 36 (24.5%) | 4 (2.7%) |
-| First page | 140 | 29 (20.7%) | 0 |
-| First author's surname | 149 | 6 (4.0%) | 2 (1.3%) |
-| One word of the title | 150 | 16 (10.7%) | 2 (1.3%) |
-| Authors, title and journal from three papers | 150 | 1 (0.7%) | 0 |
-| Journal name | 148 | 148 (100%) | 148 (100%) |
+| What was changed | Copies | Missed by 1.2.0 | Missed by 22ca3ff | Missed by 6138d61 |
+| --- | ---: | ---: | ---: | ---: |
+| Year | 150 | 2 (1.3%) | 0 | 0 |
+| Volume | 147 | 36 (24.5%) | 4 (2.7%) | 4 (2.7%) |
+| First page | 140 | 29 (20.7%) | 0 | 0 |
+| First author's surname | 149 | 6 (4.0%) | 2 (1.3%) | 2 (1.3%) |
+| One word of the title | 150 | 16 (10.7%) | 2 (1.3%) | 2 (1.3%) |
+| Authors, title and journal from three papers | 150 | 1 (0.7%) | 0 | 0 |
+| Journal name | 148 | 148 (100%) | 148 (100%) | 1 (0.7%) |
 
-The second engine missed no copy that 1.2.0 caught. No registry request failed in either run.
+No later engine missed a copy that an earlier one caught. No registry request failed in any run.
 
-The 8 copies that still verify, apart from the journal:
+The 9 copies that still verify:
 
 - Volume, 4: the reference writes no page (`Cureus 15(8).`, `PLoS One. 2015;10.`) or an article number the gate does not read (`Europace 2023;25:euad139`, `eNeuro 10:ENEURO.0032-23.2023`), so the volume is not compared.
 - Title word, 2: the title has two content words (`Diabetic cardiomyopathy`), and one was changed. The gate does not see a title that short as a written title.
 - First author, 2: a group name stands where the author was, or the record names only a group.
+- Journal, 1: the same two-word title. The record's title is longer, so the gate reads the reference as one that writes no title, and it looks for the journal only after a title it has found.
 
 ### What these numbers do not show
 
-- The journal name is not compared. Every copy with another journal's name verified.
+- The journal copies carry the name of an unrelated journal, which is the easy case. A reference that names a sister journal (`Lancet Neurol` for `Lancet`) is a harder one, and the set holds none. Among the 92,335 pairs of different journals written in the set, the matcher took 1 for the same journal (`BMJ` and `Balkan Med J`, by their initials).
+- The journal is compared only when the gate finds the title and a number after it. 7 of the 400 real references get no journal comparison.
 - All 400 references come from 75 articles published in PubMed Central on one day, 2024-03-01, in 59 journals. They are in English and cite papers that PubMed holds. Japanese references, books and papers outside PubMed are not in the set.
 - The collector kept only references whose XML holds the printed punctuation. That left out most references from Frontiers, PLOS and Wolters Kluwer journals, so their house styles are thin in the set.
 - The fixes between the two runs were written after reading this set's failures. The second run's numbers are therefore measured on the data the fixes were made for. A fresh set would give a fairer number, and likely a lower one.

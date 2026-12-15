@@ -6,6 +6,10 @@ All notable changes to Evidentia are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- **The gate compares the journal name.** A reference that names another journal than the record is a `mismatch` with `journal: <written>`. Abbreviations, full names, initials (`BMJ`), a leading `The` and PubMed's bracketed places are read as the same journal. `J Pediatr` and `J Pediatr Surg` are not. The gate says nothing when it cannot tell where the journal is written. `PaperRecord.journal` is replaced by `journals`, the list of every name the registries give.
+
 ### Fixed
 
 - **A record without a field no longer clears what another record of the same paper contradicts.** The gate verified a BMJ paper cited with volume 363 because the Crossref record of its DOI has no volume, while the PubMed record says 362. A field that a record lacks is now taken from the other records with the same DOI or PMID, so the mismatch names the volume. A record that has the field still speaks for it, so a final record keeps verifying a year that a stale ahead-of-print record disagrees with.
