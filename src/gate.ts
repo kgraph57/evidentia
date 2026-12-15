@@ -9,7 +9,8 @@ export interface PaperRecord {
   volume?: string;
   issue?: string;
   firstPage?: string;
-  journal?: string;
+  /** Every name the registries give the journal: abbreviation, full name, short title. */
+  journals?: string[];
   doi?: string;
   pmid?: string;
   retracted?: boolean;
@@ -334,7 +335,7 @@ export function compare(raw: string, rec: PaperRecord): string[] {
 export function formatRecord(r: PaperRecord): string {
   const authors = r.authors.length > 3 ? `${r.authors.slice(0, 3).join(', ')}, et al` : r.authors.join(', ');
   const place = [r.years[0], r.volume && `;${r.volume}`, r.volume && r.issue && `(${r.issue})`, r.volume && r.firstPage && `:${r.firstPage}`].filter(Boolean).join('');
-  return `${authors}. ${r.title.replace(/\.$/, '')}. ${r.journal ?? ''}. ${place}.${r.doi ? ` doi:${r.doi}` : ''}${r.pmid ? ` PMID ${r.pmid}` : ''}`;
+  return `${authors}. ${r.title.replace(/\.$/, '')}. ${r.journals?.[0] ?? ''}. ${place}.${r.doi ? ` doi:${r.doi}` : ''}${r.pmid ? ` PMID ${r.pmid}` : ''}`;
 }
 
 export interface Lookup {
