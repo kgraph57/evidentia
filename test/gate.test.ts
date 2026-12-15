@@ -244,6 +244,131 @@ test('an APA reference is compared on volume, issue and page', () => {
   assert.deepEqual(compare('Peppard, P. E., et al. (2000). Prospective study of the association between sleep-disordered breathing and hypertension. New England Journal of Medicine, 343(19), 1378–1384.•', rec), ['volume: 343']);
 });
 
+const kindOf = (line: string) => extractReferences(`## References\n- ${line}`)[0]?.kind;
+
+test('Science and Nature style, volume, pages (year), is an article compared on volume and page', () => {
+  const science = 'S. O. Dodonova, F. Zhu, C. Dienemann, J. Taipale, P. Cramer, Nucleosome-bound SOX2 and SOX11 structures elucidate pioneer factor function. Nature 580, 669–672 (2020).';
+  const sox: PaperRecord = { id: 'x', title: 'Nucleosome-bound SOX2 and SOX11 structures elucidate pioneer factor function.', authors: ['Dodonova SO', 'Zhu F', 'Dienemann C', 'Taipale J', 'Cramer P'], years: [2020], volume: '580', issue: '7805', firstPage: '669' };
+  assert.equal(kindOf(science), 'article');
+  assert.deepEqual(compare(science, sox), []);
+  assert.deepEqual(compare(science.replace('580,', '581,'), sox), ['volume: 581']);
+  assert.deepEqual(compare(science.replace('669–', '696–'), sox), ['page: 696']);
+  const withIssue = 'J. Pujols, S. Peña-Díaz, I. Pallarès et al., “ Chemical chaperones as novel drugs for Parkinson\'s disease,” Trends Mol. Med. 26(4), 408–421 (2020).';
+  const chaperones: PaperRecord = { id: 'x', title: "Chemical Chaperones as Novel Drugs for Parkinson's Disease.", authors: ['Pujols J', 'Peña-Díaz S', 'Pallarès I', 'Ventura S'], years: [2020], volume: '26', issue: '4', firstPage: '408' };
+  assert.deepEqual(compare(withIssue, chaperones), []);
+  assert.deepEqual(compare(withIssue.replace('26(4)', '26(5)'), chaperones), ['issue: 5']);
+  const glued = 'Ali, S. S., Zagklis, D., Kornaros, M. & Sun, J. Cobalt oxide nanoparticles as a new strategy for enhancing methane production from anaerobic digestion of noxious aquatic weeds. Bioresour. Technol.368, 128308. (2023).';
+  const cobalt: PaperRecord = { id: 'x', title: 'Cobalt oxide nanoparticles as a new strategy for enhancing methane production from anaerobic digestion of noxious aquatic weeds.', authors: ['Ali SS', 'Zagklis D', 'Kornaros M', 'Sun J'], years: [2023, 2022], volume: '368', firstPage: '128308' };
+  assert.deepEqual(compare(glued, cobalt), []);
+  assert.deepEqual(compare(glued.replace('(2023)', '(2021)'), cobalt), ['year: 2021']);
+  assert.equal(kindOf('World Health Organization. Measles fact sheet. Updated December 5, 2024 (2024).'), 'other');
+  assert.equal(kindOf('National Research Council. Dietary reference intakes, vol. 3, pp. 45–67 (2005).'), 'other');
+});
+
+test('the year after the authors, then volume(issue): pages at the end, is an article compared on volume and page', () => {
+  const springer = 'Barker ED, Oliver BR, Maughan B (2010) Co-occurring problems of early onset persistent, childhood limited, and adolescent onset conduct problem youth. J Child Psychol Psychiatry 51(11):1217–1226.';
+  const barker: PaperRecord = { id: 'x', title: 'Co-occurring problems of early onset persistent, childhood limited, and adolescent onset conduct problem youth.', authors: ['Barker ED', 'Oliver BR', 'Maughan B'], years: [2010], volume: '51', issue: '11', firstPage: '1217' };
+  assert.equal(kindOf(springer), 'article');
+  assert.deepEqual(compare(springer, barker), []);
+  assert.deepEqual(compare(springer.replace('51(11)', '52(11)'), barker), ['volume: 52']);
+  assert.deepEqual(compare(springer.replace(':1217', ':1271'), barker), ['page: 1271']);
+  const noIssue = 'Mao W et al (2020) Cystatin C in evaluating renal function in ureteral calculi hydronephrosis in adults. Kidney Blood Press Res 45:109–121';
+  const cystatin: PaperRecord = { id: 'x', title: 'Cystatin C in Evaluating Renal Function in Ureteral Calculi Hydronephrosis in Adults.', authors: ['Mao W', 'Liu S', 'Wang K'], years: [2020, 2019], volume: '45', issue: '1', firstPage: '109' };
+  assert.equal(kindOf(noIssue), 'article');
+  assert.deepEqual(compare(noIssue, cystatin), []);
+  assert.deepEqual(compare(noIssue.replace('45:109', '45:190'), cystatin), ['page: 190']);
+  const asm = 'Lorenzen, I., J. Lokau, Y. Korpys, M. Oldefest, C. M. Flynn, U. Künzel, C. Garbers, M. Freeman, J. Grötzinger, S. Düsterhöft, et al. 2016. Control of ADAM17 activity by regulation of its cellular localisation. Sci. Rep. 6: 35067.';
+  const adam17: PaperRecord = { id: 'x', title: 'Control of ADAM17 activity by regulation of its cellular localisation.', authors: ['Lorenzen I', 'Lokau J', 'Korpys Y', 'Oldefest M', 'Flynn CM', 'Künzel U', 'Garbers C', 'Freeman M', 'Grötzinger J', 'Düsterhöft S'], years: [2016], volume: '6', firstPage: '35067' };
+  assert.equal(kindOf(asm), 'article');
+  assert.deepEqual(compare(asm, adam17), []);
+  assert.deepEqual(compare(asm.replace('6: 35067', '7: 35067'), adam17), ['volume: 7']);
+  const frontiers = 'WHO: recommended definitions, terminology and format for statistical tables related to the perinatal period and use of a new certificate for cause of perinatal deaths. Modifications recommended by FIGO as amended October 14, 1976. Acta Obstet Gynecol Scand. (1977) 56:247–53.';
+  const who: PaperRecord = { id: 'x', title: 'WHO: recommended definitions, terminology and format for statistical tables related to the perinatal period and use of a new certificate for cause of perinatal deaths. Modifications recommended by FIGO as amended October 14, 1976.', authors: [], years: [1977], volume: '56', issue: '3', firstPage: '247' };
+  assert.equal(kindOf(frontiers), 'article');
+  assert.deepEqual(compare(frontiers, who), []);
+  assert.deepEqual(compare(frontiers.replace('(1977)', '(1978)'), who), ['year: 1978']);
+  assert.equal(kindOf('Smith J (2010) Pediatric emergency medicine, 2nd edn. Elsevier, Philadelphia, pp 45–67'), 'other');
+});
+
+test('the year after the authors, then volume, pages at the end, is an article compared on volume and page', () => {
+  const febs = 'Pylayeva‐Gupta Y, Grabocka E and Bar‐Sagi D (2011) RAS oncogenes: weaving a tumorigenic web. Nat Rev Cancer 11, 761–774.';
+  const ras: PaperRecord = { id: 'x', title: 'RAS oncogenes: weaving a tumorigenic web.', authors: ['Pylayeva-Gupta Y', 'Grabocka E', 'Bar-Sagi D'], years: [2011], volume: '11', issue: '11', firstPage: '761' };
+  assert.equal(kindOf(febs), 'article');
+  assert.deepEqual(compare(febs, ras), []);
+  assert.deepEqual(compare(febs.replace('11, 761', '12, 761'), ras), ['volume: 12']);
+  assert.deepEqual(compare(febs.replace('761–', '716–'), ras), ['page: 716']);
+  const articleNumber = 'Chiappa M, Petrella S, Damia G, Broggini M, Guffanti F and Ricci F (2022) Present and future perspective on PLK1 inhibition in cancer treatment. Front Oncol 12, 903016.';
+  const plk1: PaperRecord = { id: 'x', title: 'Present and Future Perspective on PLK1 Inhibition in Cancer Treatment.', authors: ['Chiappa M', 'Petrella S', 'Damia G', 'Broggini M', 'Guffanti F', 'Ricci F'], years: [2022], volume: '12', firstPage: '903016' };
+  assert.deepEqual(compare(articleNumber, plk1), []);
+  assert.deepEqual(compare(articleNumber.replace('903016', '903061'), plk1), ['page: 903061']);
+  assert.equal(kindOf('World Health Organization (2021) Measles fact sheet. Accessed March 3, 2021.'), 'other');
+});
+
+test('Vancouver with a colon after the year is an article compared on year, volume and page', () => {
+  const colon = 'Deciphering Developmental Disorders Study. Large-scale discovery of novel genetic causes of developmental disorders. Nature. 2015:519(7542):223–228.';
+  const ddd: PaperRecord = { id: 'x', title: 'Large-scale discovery of novel genetic causes of developmental disorders.', authors: ['Deciphering Developmental Disorders Study'], years: [2015, 2014], volume: '519', issue: '7542', firstPage: '223' };
+  assert.equal(kindOf(colon), 'article');
+  assert.deepEqual(compare(colon, ddd), []);
+  assert.deepEqual(compare(colon.replace(':223', ':232'), ddd), ['page: 232']);
+  assert.deepEqual(compare(colon.replace('2015:519', '2015:591'), ddd), ['volume: 591']);
+  const ratio = 'Ono K, Sato T. Outcomes of surgery in 2020: 1:1 propensity matched cohorts. J Surg Res. 2021;12(3):45-50.';
+  const surgery: PaperRecord = { id: 'x', title: 'Outcomes of surgery in 2020: 1:1 propensity matched cohorts.', authors: ['Ono K', 'Sato T'], years: [2021], volume: '12', issue: '3', firstPage: '45' };
+  assert.deepEqual(compare(ratio, surgery), []);
+});
+
+test('a supplement written between volume and issue is read', () => {
+  const suppl = 'Delany‐Moretlwe S, Flexner C, Bauermeister JA. Advancing use of long‐acting and extended delivery HIV prevention and treatment regimens. J Int AIDS Soc. 2023;26 Suppl 2(Suppl 2):e26126.';
+  const regimens: PaperRecord = { id: 'x', title: 'Advancing use of long-acting and extended delivery HIV prevention and treatment regimens.', authors: ['Delany-Moretlwe S', 'Flexner C', 'Bauermeister JA'], years: [2023], volume: '26 Suppl 2', issue: 'Suppl 2', firstPage: 'e26126' };
+  assert.equal(kindOf(suppl), 'article');
+  assert.deepEqual(compare(suppl, regimens), []);
+  assert.deepEqual(compare(suppl.replace('2023;26', '2023;27'), regimens), ['volume: 27']);
+  assert.deepEqual(compare(suppl.replace('e26126', 'e26162'), regimens), ['page: e26162']);
+});
+
+test('author initials and journal words are not read as a publisher', () => {
+  assert.equal(kindOf('Barker ED, Oliver BR, Maughan B. Co-occurring problems of early onset persistent, childhood limited, and adolescent onset conduct problem youth. J Child Psychol Psychiatry. 2010.'), 'article');
+  assert.equal(kindOf('Mao W, et al. Cystatin C in evaluating renal function in ureteral calculi hydronephrosis in adults. Kidney Blood Press Res. 2020.'), 'article');
+  assert.equal(kindOf('Yamashita K, et al. Testicular Leydig cells express Klk21, a tissue kallikrein. Biol Reprod. 2015.'), 'article');
+  assert.equal(kindOf('Fleisher GR, Ludwig S, eds. Textbook of Pediatric Emergency Medicine. 6th ed. 2010.'), 'other');
+  assert.equal(kindOf('Paller AS, Mancini AJ. Pediatric dermatology. Oxford University Press; 2010.'), 'other');
+  assert.equal(kindOf('Smith J, et al. Pediatric dermatology. In press. 2024.'), 'other');
+});
+
+test('four initials, initials before the surname, and a typeset hyphen in a surname still name a person', () => {
+  assert.equal(kindOf('Holman CDAJ, Bass AJ, Rouse IL, Hobbs MST. Population-based linkage of health records in Western Australia: development of a health services research linked database. Aust N Z J Public Health. 1999.'), 'article');
+  assert.equal(kindOf('S. O. Dodonova, F. Zhu, C. Dienemann, J. Taipale, P. Cramer, Nucleosome-bound SOX2 and SOX11 structures elucidate pioneer factor function. Nature (2020).'), 'article');
+  assert.equal(kindOf('Pylayeva‐Gupta Y, Grabocka E, Bar‐Sagi D. RAS oncogenes: weaving a tumorigenic web. Nat Rev Cancer. 2011.'), 'article');
+  assert.equal(kindOf('U.S. Food and Drug Administration. Pediatric study plans: guidance for industry. 2020.'), 'other');
+});
+
+test('hyphenated initials written with a full stop are initials, not authors', () => {
+  const apa = 'Lin, J.‐S., Lin, K.‐C., Jiang, W.‐W., & Lee, T.‐T. (2007). An exploration of nursing informatics competency and satisfaction related to network education. Journal of Nursing Research, 15(1), 54–66.';
+  const nursing: PaperRecord = { id: 'x', title: 'An exploration of nursing informatics competency and satisfaction related to network education.', authors: ['Lin JS', 'Lin KC', 'Jiang WW', 'Lee TT'], years: [2007], volume: '15', issue: '1', firstPage: '54' };
+  assert.deepEqual(compare(apa, nursing), []);
+  assert.deepEqual(compare(apa.replace(/‐/g, '-'), nursing), []);
+  assert.deepEqual(compare(apa.replace('Jiang', 'Tanaka'), nursing), ['authors: Tanaka']);
+});
+
+test('an APA ellipsis stands for the authors left out before the last one', () => {
+  const apa = 'Robinson, E. C., Garcia, K., Glasser, M. F., Chen, Z., Coalson, T. S., Makropoulos, A., Bozek, J., Wright, R., Schuh, A., Webster, M., Hutter, J., Price, A., Cordero Grande, L., Hughes, E., Tusor, N., Bayly, P. V., Van Essen, D. C., Smith, S. M., Edwards, A. D., …, Rueckert, D. (2018). Multimodal surface matching with higher-order smoothness constraints. NeuroImage, 167, 453–465.';
+  const msm: PaperRecord = { id: 'x', title: 'Multimodal surface matching with higher-order smoothness constraints.', authors: ['Robinson EC', 'Garcia K', 'Glasser MF', 'Chen Z', 'Coalson TS', 'Makropoulos A', 'Bozek J', 'Wright R', 'Schuh A', 'Webster M', 'Hutter J', 'Price A', 'Cordero Grande L', 'Hughes E', 'Tusor N', 'Bayly PV', 'Van Essen DC', 'Smith SM', 'Edwards AD', 'Hajnal J', 'Jenkinson M', 'Glocker B', 'Rueckert D'], years: [2018, 2017], volume: '167', firstPage: '453' };
+  assert.deepEqual(compare(apa, msm), []);
+  assert.deepEqual(compare(apa.replace('…,', '. . .'), msm), []);
+  assert.deepEqual(compare(apa.replace('Rueckert', 'Tanaka'), msm), ['authors: Tanaka']);
+  assert.match(compare(apa.replace('Rueckert, D.', 'Glocker, B.'), msm).join(), /^author order: .*Glocker$/);
+});
+
+test('a registry or a project written as a group author is not taken for an invented person', () => {
+  const registry = 'Todo, K., Sakai, N., Imamura, H., Yamagami, H., Adachi, H., & Kono, T., Investigators, Kcgh‐Csc Registry. (2019). Successful reperfusion with endovascular therapy has beneficial effects on long‐term outcome beyond 90 days. Cerebrovascular Diseases, 47(3–4), 127–134.';
+  const reperfusion: PaperRecord = { id: 'x', title: 'Successful Reperfusion with Endovascular Therapy Has Beneficial Effects on Long-Term Outcome Beyond 90 Days.', authors: ['Todo K', 'Sakai N', 'Imamura H', 'Yamagami H', 'Adachi H', 'Kono T', 'Kobayashi J', 'KCGH-CSC Registry Investigators'], years: [2019], volume: '47', issue: '3-4', firstPage: '127' };
+  assert.deepEqual(compare(registry, reperfusion), []);
+  assert.deepEqual(compare(registry.replace('Sakai', 'Tanaka'), reperfusion), ['authors: Tanaka']);
+  const project = 'S. N. Gröbner, B. C. Worst, H. Witt; ICGC PedBrain-Seq Project; ICGC MMML-Seq Project, B. Burkhardt, S. M. Pfister, The landscape of genomic alterations across childhood cancers. Nature 555, 321–327 (2018).';
+  const landscape: PaperRecord = { id: 'x', title: 'The landscape of genomic alterations across childhood cancers.', authors: ['Gröbner SN', 'Worst BC', 'Witt H', 'ICGC PedBrain-Seq Project', 'ICGC MMML-Seq Project', 'Burkhardt B', 'Pfister SM'], years: [2018], volume: '555', issue: '7696', firstPage: '321' };
+  assert.deepEqual(compare(project, landscape), []);
+  assert.deepEqual(compare(project.replace('Burkhardt', 'Tanaka'), landscape), ['authors: Tanaka']);
+});
+
 test('a legacy entry never covers a journal article', () => {
   const text = '## References\n- Russell KF, et al. Glucocorticoids for croup. Cochrane Database Syst Rev. 2011;(1):CD001955.';
   const [ref] = extractReferences(text);
