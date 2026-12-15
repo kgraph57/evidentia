@@ -11,8 +11,9 @@ import { createInterface } from 'node:readline';
 import { verifyText } from './index.ts';
 import { renderMarkdown } from './report.ts';
 import type { VerifyOptions } from './types.ts';
+import { VERSION } from './version.ts';
 
-const SERVER = { name: 'evidentia', version: '1.1.2' };
+const SERVER = { name: 'evidentia', version: VERSION };
 const SUPPORTED_PROTOCOL = '2025-06-18';
 
 interface RpcRequest {

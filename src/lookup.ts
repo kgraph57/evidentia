@@ -1,5 +1,6 @@
 import { compare, normalize, type Lookup, type PaperRecord } from './gate.ts';
 import { RegistryUnavailableError } from './registries.ts';
+import { USER_AGENT } from './version.ts';
 
 const EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
 const MARKS: Record<string, string> = { uml: '\u0308', acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', cedil: '\u0327', ring: '\u030a', caron: '\u030c' };
@@ -32,7 +33,7 @@ export function createLookup(fetchImpl: typeof fetch = fetch): Lookup {
       let last = '';
       for (let attempt = 0; attempt < 6; attempt++) {
         try {
-          const res = await pace(() => fetchImpl(url, { signal: AbortSignal.timeout(30_000), headers: { Accept: accept, 'User-Agent': 'evidentia/1.2 (https://github.com/kgraph57/evidentia)' } }));
+          const res = await pace(() => fetchImpl(url, { signal: AbortSignal.timeout(30_000), headers: { Accept: accept, 'User-Agent': USER_AGENT } }));
           if (res.status === 404) return null;
           const body = res.ok ? JSON.parse(await res.text()) : null;
           if (body && !/rate limit/i.test(body.error ?? '')) return body;

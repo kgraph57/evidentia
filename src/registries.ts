@@ -1,11 +1,10 @@
 import type { ResolvedRecord, ExtractedCitation, VerifyOptions } from './types.ts';
 import { titleSimilarity } from './text.ts';
 import { readHttpCache, writeHttpCache } from './cache.ts';
-
-const UA_BASE = 'evidentia/1.1.2 (https://github.com/kgraph57/evidentia)';
+import { USER_AGENT } from './version.ts';
 
 function userAgent(mailto?: string): string {
-  return mailto ? `${UA_BASE} mailto:${mailto}` : UA_BASE;
+  return mailto ? `${USER_AGENT} mailto:${mailto}` : USER_AGENT;
 }
 
 /**
