@@ -284,6 +284,15 @@ test('hyphenated initials written with a full stop are initials, not authors', (
   assert.deepEqual(compare(apa.replace('Jiang', 'Tanaka'), nursing), ['authors: Tanaka']);
 });
 
+test('an APA ellipsis stands for the authors left out before the last one', () => {
+  const apa = 'Robinson, E. C., Garcia, K., Glasser, M. F., Chen, Z., Coalson, T. S., Makropoulos, A., Bozek, J., Wright, R., Schuh, A., Webster, M., Hutter, J., Price, A., Cordero Grande, L., Hughes, E., Tusor, N., Bayly, P. V., Van Essen, D. C., Smith, S. M., Edwards, A. D., …, Rueckert, D. (2018). Multimodal surface matching with higher-order smoothness constraints. NeuroImage, 167, 453–465.';
+  const msm: PaperRecord = { id: 'x', title: 'Multimodal surface matching with higher-order smoothness constraints.', authors: ['Robinson EC', 'Garcia K', 'Glasser MF', 'Chen Z', 'Coalson TS', 'Makropoulos A', 'Bozek J', 'Wright R', 'Schuh A', 'Webster M', 'Hutter J', 'Price A', 'Cordero Grande L', 'Hughes E', 'Tusor N', 'Bayly PV', 'Van Essen DC', 'Smith SM', 'Edwards AD', 'Hajnal J', 'Jenkinson M', 'Glocker B', 'Rueckert D'], years: [2018, 2017], volume: '167', firstPage: '453' };
+  assert.deepEqual(compare(apa, msm), []);
+  assert.deepEqual(compare(apa.replace('…,', '. . .'), msm), []);
+  assert.deepEqual(compare(apa.replace('Rueckert', 'Tanaka'), msm), ['authors: Tanaka']);
+  assert.match(compare(apa.replace('Rueckert, D.', 'Glocker, B.'), msm).join(), /^author order: .*Glocker$/);
+});
+
 test('a legacy entry never covers a journal article', () => {
   const text = '## References\n- Russell KF, et al. Glucocorticoids for croup. Cochrane Database Syst Rev. 2011;(1):CD001955.';
   const [ref] = extractReferences(text);
