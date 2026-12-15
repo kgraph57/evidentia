@@ -8,7 +8,9 @@
  *
  * Options: --cases <file> (default benchmark/gate-cases.jsonl), --out <file>,
  * --cache <file>, --limit <n> (first n cases), --alter <n> (verified cases to
- * alter, default 150), --seed <n> (default 1).
+ * alter, default 150), --seed <n> (default 1), --altered-from <file> (judge the
+ * altered copies written by an earlier run instead of making new ones, so two
+ * engines see the same texts).
  *
  * Each case runs through extractReferences and verifyReference against live
  * PubMed and Crossref. A seeded sample of cases verified as the right paper then
@@ -36,6 +38,7 @@ const cachePath = arg('cache');
 const limit = Number(arg('limit', Infinity));
 const alterCount = Number(arg('alter', 150));
 const seed = Number(arg('seed', 1));
+const alteredFrom = arg('altered-from');
 const KINDS = ['year', 'volume', 'page', 'first-author', 'title-word', 'journal', 'fabricated'];
 const OUTCOMES = ['verified-right', 'verified-other', 'mismatch', 'not-found', 'needs-person', 'not-extracted', 'unavailable'];
 const BLOCKED = new Set(['mismatch', 'not-found', 'needs-person', 'not-extracted']);
@@ -280,21 +283,31 @@ function alter(kind, c, at, donors) {
 }
 
 const verified = cases.filter((c) => rows.get(`real ${c.id}`)?.outcome === 'verified-right');
-const sample = shuffle(verified, seeded('sample')).slice(0, alterCount);
-const places = new Map();
-for (const c of verified) places.set(c.id, await located(c).catch(down));
+const given = alteredFrom ? readFileSync(alteredFrom, 'utf8').split('\n').filter(Boolean).flatMap((line) => { try { const row = JSON.parse(line); return row.set === 'altered' ? [row] : []; } catch { return []; } }) : null;
+const sample = given ? [...new Set(given.map((g) => g.id))].map((id) => ({ id })) : shuffle(verified, seeded('sample')).slice(0, alterCount);
 const skipped = Object.fromEntries(KINDS.map((k) => [k, 0]));
-for (const [n, c] of sample.entries()) {
-  const at = places.get(c.id);
-  for (const kind of KINDS) {
-    const donors = shuffle(verified.filter((d) => d.id !== c.id), seeded(c.id, kind, 'donors')).map((d) => ({ c: d, at: places.get(d.id) })).filter((d) => d.at.truth);
-    const text = at.truth ? alter(kind, c, at, donors) : null;
-    if (!text || text === c.text) { skipped[kind]++; continue; }
-    if (rows.has(`altered ${c.id} ${kind}`)) continue;
-    const { verdict } = await judge(text);
-    record({ set: 'altered', id: c.id, kind, text, passed: !verdict || passes(verdict), verdict });
+if (given) {
+  for (const [n, g] of given.entries()) {
+    if (rows.has(`altered ${g.id} ${g.kind}`)) continue;
+    const { verdict } = await judge(g.text);
+    record({ set: 'altered', id: g.id, kind: g.kind, text: g.text, passed: !verdict || passes(verdict), verdict });
+    process.stderr.write(`altered ${n + 1}/${given.length}\n`);
   }
-  process.stderr.write(`altered ${n + 1}/${sample.length}\n`);
+} else {
+  const places = new Map();
+  for (const c of verified) places.set(c.id, await located(c).catch(down));
+  for (const [n, c] of sample.entries()) {
+    const at = places.get(c.id);
+    for (const kind of KINDS) {
+      const donors = shuffle(verified.filter((d) => d.id !== c.id), seeded(c.id, kind, 'donors')).map((d) => ({ c: d, at: places.get(d.id) })).filter((d) => d.at.truth);
+      const text = at.truth ? alter(kind, c, at, donors) : null;
+      if (!text || text === c.text) { skipped[kind]++; continue; }
+      if (rows.has(`altered ${c.id} ${kind}`)) continue;
+      const { verdict } = await judge(text);
+      record({ set: 'altered', id: c.id, kind, text, passed: !verdict || passes(verdict), verdict });
+    }
+    process.stderr.write(`altered ${n + 1}/${sample.length}\n`);
+  }
 }
 saveCache(true);
 
