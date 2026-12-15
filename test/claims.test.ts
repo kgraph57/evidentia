@@ -145,3 +145,28 @@ test('a reference that is not verified keeps its sentence but gets no abstract a
   const [unanswered] = await pairClaims([{ file: 'a.md', text }], { lookup: down });
   assert.equal(unanswered!.status, 'unavailable');
 });
+
+test('a book or guideline has no registry record, and carries the source a person confirmed', async () => {
+  const text = '3か月未満の発熱は受診します[1]。\n\n## 文献\n\n1. 日本小児科学会. 小児科診療ガイドライン 第2版. 東京: 診断と治療社; 2023.';
+  const [reference] = extractReferences(text);
+  assert.equal(reference!.kind, 'other');
+  const { lookup, asked } = registry({ pubmed: murata });
+  const confirmed: Ledger = { [reference!.key]: { status: 'confirmed', source: 'https://example.org/guideline', date: '2026-12-15', by: 'editor' } };
+  const [pair] = await pairClaims([{ file: 'a.md', text }], { ledger: confirmed, lookup });
+  assert.deepEqual([pair!.status, pair!.record, pair!.sentences], ['not-indexed', 'https://example.org/guideline', ['3か月未満の発熱は受診します[1]。']]);
+  const [unconfirmed] = await pairClaims([{ file: 'a.md', text }], { ledger: {}, lookup });
+  assert.deepEqual([unconfirmed!.status, unconfirmed!.record], ['not-indexed', undefined]);
+  assert.deepEqual(asked, []);
+});
+
+test('front matter is not read as sentences', async () => {
+  const text = `---\ntitle: 熱\nkeyPoints:\n  - "再発は9.1%でした [1]"\nqaCount: 5\n---\n\n本文です[1]。\n\n## 文献\n\n1. ${INVENTED}`;
+  const [pair] = await pairClaims([{ file: 'a.mdx', text }], { ledger: {}, lookup: registry({}).lookup });
+  assert.deepEqual(pair!.sentences, ['本文です[1]。']);
+});
+
+test('two markers side by side cite both references, and neither is read as a number', async () => {
+  const text = `再発は9.1%でした[1][2]。\n\n## 文献\n\n1. ${MURATA}\n2. ${INVENTED}`;
+  const pairs = await pairClaims([{ file: 'a.md', text }], { ledger: {}, lookup: registry({}).lookup });
+  assert.deepEqual(pairs.map((p) => p.sentences), [['再発は9.1%でした[1][2]。'], ['再発は9.1%でした[1][2]。']]);
+});

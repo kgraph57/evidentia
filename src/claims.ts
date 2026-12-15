@@ -12,14 +12,14 @@ export interface SourceLookup extends Lookup {
 export interface ClaimPair {
   file: string;
   reference: Reference;
-  status: 'paired' | 'not-verified' | 'no-abstract' | 'unavailable';
+  status: 'paired' | 'not-verified' | 'not-indexed' | 'no-abstract' | 'unavailable';
   record?: string;
   sentences: string[];
   abstract?: Abstract;
   numbersNotInAbstract: Array<{ sentence: number; value: string }>;
 }
 
-const MARKER = String.raw`(?<!\])\[(?:\^[\w-]+|\d{1,3}(?:\s*[,，、–-]\s*\d{1,3})*)\](?!:)`;
+const MARKER = String.raw`(?<![^\d]\])\[(?:\^[\w-]+|\d{1,3}(?:\s*[,，、–-]\s*\d{1,3})*)\](?!:)`;
 const SENTENCE = new RegExp(String.raw`(?:[^。！？.!?]|[.!?](?![\s[]|$))+(?:[。！？]+|[.!?]+(?=[\s[]|$))?(?:\s?${MARKER})*`, 'g');
 const BLOCK_START = /^\s*(?:#{1,6}\s|[-*+>]\s|\||\d{1,3}[.)]\s|\[\^?[\w-]+\]:?)/;
 
@@ -44,7 +44,7 @@ function labelOf(text: string, ref: Reference): string | undefined {
 function paragraphs(text: string): string[] {
   const out: string[] = [];
   let fence = false;
-  for (const line of text.split('\n')) {
+  for (const line of text.replace(/^---\n[\s\S]*?\n---\n/, '').split('\n')) {
     if (/^\s*```/.test(line)) {
       fence = !fence;
       out.push('');
@@ -86,8 +86,9 @@ function notInAbstract(sentences: string[], abstract: string, ref: Reference): C
 type Source = Pick<ClaimPair, 'status' | 'record' | 'abstract'>;
 
 async function sourceOf(ref: Reference, ledger: Ledger | undefined, lookup: SourceLookup): Promise<Source> {
-  if (ref.kind !== 'article') return { status: 'not-verified' };
-  let record = ledger?.[ref.key]?.status === 'verified' ? ledger[ref.key]!.source : undefined;
+  const entry = ledger?.[ref.key];
+  if (ref.kind !== 'article' || entry?.status === 'confirmed') return { status: 'not-indexed', record: entry?.status === 'confirmed' ? entry.source : undefined };
+  let record = entry?.status === 'verified' ? entry.source : undefined;
   try {
     if (!ledger) {
       const verdict = await verifyReference(ref, lookup);
@@ -126,6 +127,7 @@ export async function pairClaims(files: Array<{ file: string; text: string }>, o
 
 const WITHOUT_ABSTRACT: Record<Exclude<ClaimPair['status'], 'paired'>, string> = {
   'not-verified': 'No abstract, because the reference is not verified. `evidentia gate` says why.',
+  'not-indexed': 'No registry record: a book, a guideline, a web page, or a paper a person confirmed by hand. Open the source itself.',
   'no-abstract': 'PubMed, Europe PMC, OpenAlex and Crossref hold no abstract for this record. Open the full text.',
   unavailable: 'A registry did not answer. Run the command again.',
 };
@@ -133,16 +135,17 @@ const WITHOUT_ABSTRACT: Record<Exclude<ClaimPair['status'], 'paired'>, string> =
 export function renderClaims(pairs: ClaimPair[]): string {
   const count = (status: ClaimPair['status']): number => pairs.filter((p) => p.status === status).length;
   const files = new Set(pairs.map((p) => p.file)).size;
-  const head = `${pairs.length} references in ${files} ${files === 1 ? 'file' : 'files'}: ${count('paired')} paired with an abstract, ${count('no-abstract')} without an abstract, ${count('unavailable')} unavailable, ${count('not-verified')} not verified
+  const head = `${pairs.length} references in ${files} ${files === 1 ? 'file' : 'files'}: ${count('paired')} paired with an abstract, ${count('no-abstract')} without an abstract, ${count('unavailable')} unavailable, ${count('not-verified')} not verified, ${count('not-indexed')} with no registry record
 A number not in the abstract may still be in the full text.`;
   const blocks = pairs.map((p) => {
-    const lines = [`── ${p.file} [${p.reference.key}] ${p.status}${p.record ? ` ${p.record}` : ''}`, `Reference: ${p.reference.raw.slice(0, 220)}`];
+    const lines = [`── ${p.file} [${p.reference.key}] ${p.status}${p.record && p.status !== 'not-indexed' ? ` ${p.record}` : ''}`, `Reference: ${p.reference.raw.slice(0, 220)}`];
     if (!p.sentences.length) lines.push('No sentence cites it with a marker.');
     p.sentences.forEach((sentence, i) => {
       lines.push(`Sentence ${i + 1}: ${sentence}`);
       const missing = p.numbersNotInAbstract.filter((x) => x.sentence === i).map((x) => x.value);
       if (p.abstract) lines.push(`  Numbers not in the abstract: ${missing.length ? missing.join(', ') : 'none'}`);
     });
+    if (p.status === 'not-indexed' && p.record) lines.push(`Confirmed source: ${p.record}`);
     lines.push(p.status === 'paired' ? `Abstract (${p.abstract!.source}, ${p.abstract!.url}):\n${p.abstract!.text.replace(/^/gm, '  ')}` : WITHOUT_ABSTRACT[p.status]);
     return lines.join('\n');
   });

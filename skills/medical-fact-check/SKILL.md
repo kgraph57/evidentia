@@ -77,6 +77,7 @@ Use the ledger from step 4. Without `--ledger`, the command verifies each refere
 | `no-abstract` | Open the full text. If it is closed, the claim is `uncertain`. |
 | `unavailable` | A registry did not answer. Run the command again. |
 | `not-verified` | Step 4 reports the reference. Run the command again after the fix is in the ledger. |
+| `not-indexed` | No registry holds it: a book, a guideline, a web page, or a paper a person confirmed by hand. Open the source itself. The block gives the page a person confirmed, when the ledger has one. |
 
 The command pairs only sentences that carry a citation marker. For a claim in the claim table that it did not pair, such as a claim that spans two sentences, open the abstract yourself.
 
