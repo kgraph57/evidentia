@@ -1,9 +1,11 @@
 #!/usr/bin/env node
+import { GATE_HELP, runClaims, runConfirm, runGate } from './gate-cli.ts';
 import { readFile } from 'node:fs/promises';
 import { writeFile } from 'node:fs/promises';
 import { verifyText, aggregateReports } from './index.ts';
 import { renderMarkdown, renderText } from './report.ts';
 import type { VerifyOptions, VerifyReport } from './types.ts';
+import { USER_AGENT, VERSION } from './version.ts';
 
 const HELP = `evidentia — catch AI-fabricated medical citations before you publish
 
@@ -11,6 +13,8 @@ USAGE
   evidentia check <file|url> [more files…]   Verify citations in files or a web page
   evidentia check -                          Verify citations from stdin
   echo "<text>" | evidentia check -
+  evidentia claims <files or globs>          Put each cited sentence beside the abstract of its source
+  evidentia gate --help                      The reference gate, confirm and claims in full
 
 OPTIONS
   --format <md|text|json>   Output format (default: text)
@@ -31,7 +35,6 @@ EXAMPLES
 Tiers: ✅ Verified · ⚠️ Bibliographic mismatch · ❌ Hallucination · 🔍 Content review needed
 `;
 
-const VERSION = '1.1.2';
 
 interface Args {
   command?: string;
@@ -158,7 +161,7 @@ async function fetchUrl(target: string): Promise<string> {
   try {
     const res = await fetch(target, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'evidentia/1.1.2 (+https://github.com/kgraph57/evidentia)' },
+      headers: { 'User-Agent': USER_AGENT },
     });
     if (!res.ok) throw new Error(`Failed to fetch ${target}: HTTP ${res.status}`);
 
@@ -209,6 +212,23 @@ async function readInput(target: string): Promise<string> {
 }
 
 async function main(): Promise<void> {
+  const [first, ...rest] = process.argv.slice(2);
+  if (first === 'gate' && !rest.includes('--help')) {
+    process.exitCode = await runGate(rest);
+    return;
+  }
+  if (first === 'claims') {
+    process.exitCode = await runClaims(rest);
+    return;
+  }
+  if (first === 'confirm') {
+    process.exitCode = runConfirm(rest);
+    return;
+  }
+  if (first === 'gate') {
+    process.stdout.write(GATE_HELP);
+    return;
+  }
   const args = parseArgs(process.argv.slice(2));
 
   if (args.version) {

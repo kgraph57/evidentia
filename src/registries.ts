@@ -1,11 +1,10 @@
 import type { ResolvedRecord, ExtractedCitation, VerifyOptions } from './types.ts';
 import { titleSimilarity } from './text.ts';
 import { readHttpCache, writeHttpCache } from './cache.ts';
-
-const UA_BASE = 'evidentia/1.1.2 (https://github.com/kgraph57/evidentia)';
+import { USER_AGENT } from './version.ts';
 
 function userAgent(mailto?: string): string {
-  return mailto ? `${UA_BASE} mailto:${mailto}` : UA_BASE;
+  return mailto ? `${USER_AGENT} mailto:${mailto}` : USER_AGENT;
 }
 
 /**
@@ -129,6 +128,11 @@ export async function lookupCrossrefByDoi(
     url: w.URL,
     matchScore: 1,
   };
+}
+
+/** Ask doi.org itself. A 404 is final for every agency, not only CrossRef. */
+export async function isDoiRegistered(doi: string, opts: VerifyOptions): Promise<boolean> {
+  return (await fetchJson(`https://doi.org/api/handles/${encodeURI(doi)}`, opts)) !== null;
 }
 
 /* ------------------------------ PubMed ------------------------------ */

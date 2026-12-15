@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, resolve as resolvePath } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -67,4 +69,33 @@ test('CLI accepts --cache with an explicit cache file path', async () => {
   assert.equal(result.code, 0);
   assert.match(result.stdout, /Offline mode/);
   assert.equal(result.stderr, '');
+});
+
+test('claims exits 2 on invalid arguments', async () => {
+  const file = `${mkdtempSync(`${tmpdir()}/evidentia-claims-`)}/a.md`;
+  writeFileSync(file, 'text');
+  const cases: Array<[string[], RegExp]> = [
+    [[], /at least one file/],
+    [[file, '--format', 'yaml'], /--format must be text or json/],
+    [[file, '--ledger', '/no/such/ledger.json'], /no ledger at/],
+    [[file, '--bogus'], /unknown option --bogus/],
+    [[file, '--out'], /--out needs a value/],
+    [['/no/such/dir/*.md'], /No files match/],
+  ];
+  for (const [args, message] of cases) {
+    const result = await runCli(['claims', ...args]);
+    assert.equal(result.code, 2, args.join(' '));
+    assert.match(result.stderr, message);
+  }
+});
+
+test('claims exits 0 and reports a reference the ledger has not verified, without a network call', async () => {
+  const dir = mkdtempSync(`${tmpdir()}/evidentia-claims-`);
+  writeFileSync(`${dir}/a.md`, '入院が3割少なくなりました[1]。\n\n## 文献\n\n1. Tanaka H, Morishita K, Endo R. Early antipyretic use and hospitalization in febrile children: a nationwide cohort study. J Pediatr Infect Dis Jpn. 2021;33(4):211-9.\n');
+  writeFileSync(`${dir}/ledger.json`, '{}\n');
+  const result = await runCli(['claims', `${dir}/a.md`, '--ledger', `${dir}/ledger.json`, '--format', 'json']);
+  assert.equal(result.code, 0);
+  const [pair] = JSON.parse(result.stdout);
+  assert.equal(pair.status, 'not-verified');
+  assert.deepEqual(pair.sentences, ['入院が3割少なくなりました[1]。']);
 });

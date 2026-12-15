@@ -4,6 +4,28 @@ All notable changes to Evidentia are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/) and the
 [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [1.2.0] — 2026-12-15
+
+### Changed
+
+- **Skill rewritten around the gate.** `skills/medical-fact-check/SKILL.md` went from 438 lines to 143. Existence and bibliographic accuracy now come from `evidentia gate` (title, all authors, year, volume, issue, first page, DOI, PMID) instead of `evidentia check`. The claim comparison names each disagreement (`wrong-number`, `wrong-study`, `not-supported`, `overstated`).
+- The claim ledger, the report template and the adversarial review use the gate's words (`verified`, `mismatch`, `not-found`, `retracted`, `unchecked`).
+- Step 5 of the skill starts from `evidentia claims` instead of opening each abstract by hand.
+
+### Added
+
+- **Claim pairing.** `evidentia claims <files> [--ledger <file>] [--format text|json] [--out <file>]` puts each sentence that cites a verified reference beside the abstract of the paper. The abstract comes from PubMed, Europe PMC, OpenAlex or Crossref, in that order, with no language model. The command reads `[1]`, `[1,2]`, `[1-3]` and `[^1]` markers, and lists the numbers in each sentence that the abstract does not contain. A reference that is not verified keeps its sentences and gets no abstract. The command exits 0 unless its arguments are invalid. `pairClaims` and `renderClaims` are exported for library use.
+
+- **Publishing gate.** `evidentia gate <files> --ledger <file>` reads the reference lists of a site's content and exits 1 when a reference has no entry in the ledger. `--update` looks up new references and records the ones that match. `evidentia confirm` records a source a person opened (a book, a guideline, a web page).
+- **Collection step.** For a site, a series or a course, the skill compares the documents with each other.
+- **Order-of-magnitude screen** before any lookup, and a rule that an instruction aimed at an AI reader inside the content is a critical finding.
+- **Seeded-error test** in `skills/medical-fact-check/tests/seeded-errors/`: an article with 8 planted errors and the expected findings.
+- **`LOCAL.md`.** A file beside `SKILL.md` can hold machine-specific commands and paths.
+
+### Removed
+
+- `references/verification-workflow.md`, `references/citadel-confirmation.md` and `references/ship-gate.md`. Their rules moved into `SKILL.md` steps 4, 8 and 10. The loop log and the integrity stamp left the report template.
+
 ## [1.1.2] — 2026-12-14
 
 ### Fixed
