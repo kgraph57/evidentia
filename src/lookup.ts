@@ -1,4 +1,5 @@
-import { compare, normalize, type Lookup, type PaperRecord } from './gate.ts';
+import type { Abstract, SourceLookup } from './claims.ts';
+import { compare, normalize, type PaperRecord } from './gate.ts';
 import { RegistryUnavailableError } from './registries.ts';
 import { USER_AGENT } from './version.ts';
 
@@ -6,10 +7,15 @@ const EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
 const MARKS: Record<string, string> = { uml: '\u0308', acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', cedil: '\u0327', ring: '\u030a', caron: '\u030c' };
 const plain = (s: string): string =>
   s.replace(/<[^>]+>/g, '').replace(/&([A-Za-z])(uml|acute|grave|circ|tilde|cedil|ring|caron);/g, (_, c: string, m: string) => (c + MARKS[m]).normalize('NFC')).replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d: string) => String.fromCodePoint(Number(d))).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+/** JATS and HTML abstracts as plain lines, without an "Abstract" heading. */
+const lines = (markup: string): string =>
+  markup.replace(/<(?:jats:)?title>\s*Abstract\s*<\/(?:jats:)?title>/i, '').split(/<\/?(?:jats:)?(?:p|sec|title)\b[^>]*>|<\/?h\d\b[^>]*>/).map(plain).filter(Boolean).join('\n');
 const yearsIn = (...dates: Array<string | undefined>): number[] => [...new Set(dates.flatMap((d) => d?.match(/\b(?:19|20)\d{2}\b/g) ?? []).map(Number))];
 
+type Pace = <T>(fn: () => Promise<T>) => Promise<T>;
+
 /** Space out request starts. NCBI allows 3 per second without a key. */
-function paced(ms: number): <T>(fn: () => Promise<T>) => Promise<T> {
+function paced(ms: number): Pace {
   let next = 0;
   return async (fn) => {
     const at = Math.max(Date.now(), next);
@@ -19,13 +25,23 @@ function paced(ms: number): <T>(fn: () => Promise<T>) => Promise<T> {
   };
 }
 
-export function createLookup(fetchImpl: typeof fetch = fetch, retryMs = 1500): Lookup {
+interface Ids { pmid?: string; doi?: string }
+
+interface AbstractSource {
+  source: Abstract['source'];
+  pace: Pace;
+  xml?: boolean;
+  url(ids: Ids): string | undefined;
+  read(body: any, ids: Ids): Omit<Abstract, 'source'> | null;
+}
+
+export function createLookup(fetchImpl: typeof fetch = fetch, retryMs = 1500): SourceLookup {
   const ncbi = paced(400);
   const crossref = paced(120);
   const doiOrg = paced(60);
   const memory = new Map<string, Promise<unknown>>();
 
-  async function get(url: string, pace: <T>(fn: () => Promise<T>) => Promise<T>, accept = 'application/json', parse: (body: string) => any = JSON.parse): Promise<any> {
+  async function get(url: string, pace: Pace, accept = 'application/json', parse: (body: string) => any = JSON.parse): Promise<any> {
     const key = `${accept} ${url}`;
     const known = memory.get(key);
     if (known) return known;
@@ -105,7 +121,66 @@ export function createLookup(fetchImpl: typeof fetch = fetch, retryMs = 1500): L
     return normalize(segment).split(' ').filter((w) => /^[a-z0-9]+$/.test(w) && w.length > 3).slice(0, 9);
   }
 
+  const europepmc = paced(100);
+  const openalex = paced(100);
+  const sources: AbstractSource[] = [
+    {
+      source: 'pubmed',
+      pace: ncbi,
+      xml: true,
+      url: ({ pmid }) => pmid && `${EUTILS}/efetch.fcgi?db=pubmed&retmode=xml&id=${pmid}`,
+      read: (xml, { pmid }) => {
+        const sections = [...(String(xml ?? '').match(/<Abstract>([\s\S]*?)<\/Abstract>/)?.[1] ?? '').matchAll(/<AbstractText\b([^>]*)>([\s\S]*?)<\/AbstractText>/g)]
+          .map(([, attrs, inner]) => [attrs!.match(/Label="([^"]*)"/)?.[1], plain(inner!)].filter(Boolean).join(': '));
+        return sections.length ? { id: `pmid:${pmid}`, text: sections.join('\n'), url: `https://pubmed.ncbi.nlm.nih.gov/${pmid}/` } : null;
+      },
+    },
+    {
+      source: 'europepmc',
+      pace: europepmc,
+      url: ({ pmid, doi }) => (pmid || doi) && `https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&query=${encodeURIComponent(pmid ? `EXT_ID:${pmid} AND SRC:MED` : `DOI:"${doi}"`)}`,
+      read: (d, { pmid, doi }) => {
+        const r = (d?.resultList?.result ?? []).find((x: any) => (pmid ? x.pmid === pmid : String(x.doi).toLowerCase() === doi));
+        return r?.abstractText ? { id: `${r.source}/${r.id}`, text: lines(r.abstractText), url: `https://europepmc.org/article/${r.source}/${r.id}` } : null;
+      },
+    },
+    {
+      source: 'openalex',
+      pace: openalex,
+      url: ({ pmid, doi }) => (pmid || doi) && `https://api.openalex.org/works/${pmid ? `pmid:${pmid}` : `doi:${encodeURI(doi!)}`}?select=id,abstract_inverted_index`,
+      read: (w) => {
+        const words: string[] = [];
+        for (const [word, at] of Object.entries<number[]>(w?.abstract_inverted_index ?? {})) for (const i of at) words[i] = word;
+        const text = words.filter(Boolean).join(' ');
+        return text ? { id: String(w.id).replace('https://openalex.org/', ''), text, url: String(w.id) } : null;
+      },
+    },
+    {
+      source: 'crossref',
+      pace: crossref,
+      url: ({ doi }) => doi && `https://api.crossref.org/works/${encodeURI(doi)}`,
+      read: (d, { doi }) => (d?.message?.abstract ? { id: `doi:${doi}`, text: lines(d.message.abstract), url: `https://doi.org/${doi}` } : null),
+    },
+  ];
+
   return {
+    async abstract(record) {
+      const ids: Ids = { pmid: record.match(/^pmid:(\d+)$/)?.[1], doi: record.match(/^doi:(10\.\S+)$/i)?.[1]?.toLowerCase() };
+      let down: RegistryUnavailableError | undefined;
+      for (const { source, pace, xml, url, read } of sources) {
+        const at = url(ids);
+        if (!at) continue;
+        try {
+          const found = read(await get(at, pace, xml ? 'application/xml' : undefined, xml ? String : undefined), ids);
+          if (found) return { ...found, source };
+        } catch (err) {
+          if (!(err instanceof RegistryUnavailableError)) throw err;
+          down ??= err;
+        }
+      }
+      if (down) throw down;
+      return null;
+    },
     async byPmid(pmid) {
       return (await summaries([pmid]))[0] ?? null;
     },
