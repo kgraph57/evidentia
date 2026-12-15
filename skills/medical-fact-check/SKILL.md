@@ -63,7 +63,24 @@ If the gate cannot run, report every reference as unchecked. Do not substitute m
 
 The gate proves that a paper exists. It does not prove that the sentence matches the paper. In one book checked on 2026-12-13, about 170 of about 330 cited sentences disagreed with real, correctly cited papers.
 
-For each claim with a verified reference, open the abstract, or the full text when it is open, and put the sentence beside the source sentence. Classify each disagreement.
+Put each cited sentence beside the abstract of its source.
+
+```bash
+evidentia claims <file> --ledger <ledger.json>
+```
+
+Use the ledger from step 4. Without `--ledger`, the command verifies each reference again. It prints one block per reference. A block holds the sentences that cite the reference by `[1]`, `[1,2]`, `[1-3]` or `[^1]`, the abstract from PubMed, Europe PMC, OpenAlex or Crossref with its URL, and the numbers in each sentence that the abstract does not contain. It fetches no abstract for a reference that is not verified.
+
+| Status | What you do |
+| --- | --- |
+| `paired` | Read each sentence beside the abstract. A number not in the abstract can still be in the full text, so open the full text before you call it `wrong-number`. The number screen cannot see a reversed or overstated result, so read every sentence, including those with no number listed. |
+| `no-abstract` | Open the full text. If it is closed, the claim is `uncertain`. |
+| `unavailable` | A registry did not answer. Run the command again. |
+| `not-verified` | Step 4 reports the reference. Run the command again after the fix is in the ledger. |
+
+The command pairs only sentences that carry a citation marker. For a claim in the claim table that it did not pair, such as a claim that spans two sentences, open the abstract yourself.
+
+Classify each disagreement.
 
 - `wrong-number`. A percentage, count, ratio, dose or duration differs from the source.
 - `wrong-study`. The journal, year, country or study type (review, meta-analysis, RCT, cohort) differs.
