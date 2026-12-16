@@ -35,7 +35,7 @@ Evidentia checks the references in medical writing against public registries. It
 | Command | What it does | Where it stops |
 | --- | --- | --- |
 | `evidentia check` | Looks up each DOI, PMID, arXiv ID and NCT number in CrossRef, OpenAlex, PubMed, arXiv and ClinicalTrials.gov, and puts each citation in one of 4 tiers. | It compares only the title, the year and the first author. A book, a guideline or a reference it cannot look up goes to Tier 2 for a person. |
-| `evidentia gate` | Keeps a ledger of proven references and exits 1 when a reference has no entry. `--update` compares title, all authors, year, volume, issue, first page, DOI and PMID with PubMed, doi.org and Crossref, and flags papers that PubMed marks as retracted. `evidentia confirm` records a source a person opened. | It does not look up books, guidelines or web pages. A person opens them and records them with `confirm`. |
+| `evidentia gate` | Keeps a ledger of proven references and exits 1 when a reference has no entry. `--update` compares title, all authors, journal, year, volume, issue, first page, DOI and PMID with PubMed, doi.org and Crossref, and flags papers that PubMed marks as retracted. `evidentia confirm` records a source a person opened. | It does not look up books, guidelines or web pages. A person opens them and records them with `confirm`. |
 | `evidentia claims` | Puts each sentence that cites a verified reference beside the abstract of that paper, and lists the numbers in the sentence that the abstract does not contain. | It does not judge whether the sentence is right. A person or an agent reads each pair. |
 
 The `medical-fact-check` skill runs `gate` and `claims` inside a 10-step check and reports an A to F score with a KILL, MAJOR, MINOR or PASS verdict.
@@ -162,6 +162,8 @@ The seeded-error test in [`skills/medical-fact-check/tests/seeded-errors/`](skil
 ## Benchmark
 
 [`benchmark/cases.jsonl`](benchmark/cases.jsonl) holds 22 citations with known tiers. On 2026-12-15, `check` gave the expected tier for all 22 ([benchmark/RESULTS.md](benchmark/RESULTS.md)). Every case carries a DOI, PMID, arXiv ID, NCT number or ISBN, so the set says nothing about references with only a title and authors. 22 cases are too few to give a false-alarm rate. The set does not measure `gate` or `claims`.
+
+`gate` has its own set: 400 real references without an identifier, taken from PubMed Central reference lists, and 1,034 copies with one field changed. On 2026-12-16 the gate verified 378 of the 400 (94.5%) as the right paper and none as another paper. Of the 22 it blocked, 13 differ from the registry record and 1 was a real paper it failed to match. It verified none of the copies with a changed year or first page, 4 of 147 with a changed volume, and 2 of 150 with a changed title word. It verified 1 of the 148 copies that name another journal. The method and the limits of these numbers are in [benchmark/RESULTS.md](benchmark/RESULTS.md).
 
 ## Limits
 

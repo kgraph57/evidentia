@@ -10,6 +10,14 @@ const plain = (s: string): string =>
 const lines = (markup: string): string =>
   markup.replace(/<(?:jats:)?title>\s*Abstract\s*<\/(?:jats:)?title>/i, '').split(/<\/?(?:jats:)?(?:p|sec|title)\b[^>]*>|<\/?h\d\b[^>]*>/).map(plain).filter(Boolean).join('\n');
 const yearsIn = (...dates: Array<string | undefined>): number[] => [...new Set(dates.flatMap((d) => d?.match(/\b(?:19|20)\d{2}\b/g) ?? []).map(Number))];
+const journalNames = (...names: unknown[]): string[] => [...new Set(names.flat().filter((n): n is string => typeof n === 'string').map(plain).filter(Boolean))];
+
+/** PubMed drops these from a search, and a title query that names one finds nothing. https://pubmed.ncbi.nlm.nih.gov/help/#help-stopwords */
+const UNINDEXED = new Set('about again almost also although always among another because been before being between both could does done during each either enough especially found from further have having here however into itself just made mainly make might most mostly must nearly neither obtained often overall perhaps quite rather really regarding seem seen several should show showed shown shows significantly since some such than that their theirs them then there therefore these they this those through thus upon various very were what when which while with within without would'.split(' '));
+const YEAR_BREAK = '\u0001';
+
+/** Crossref holds some family names in capitals, which the gate would read as an acronym. */
+const personal = (family: string): string => (/^[\p{Lu}\s'’-]{2,}$/u.test(family) ? family.toLowerCase().replace(/(^|[\s'’-])\p{Ll}/gu, (c) => c.toUpperCase()) : family);
 
 type Pace = <T>(fn: () => Promise<T>) => Promise<T>;
 
@@ -79,7 +87,7 @@ export function createLookup(fetchImpl: typeof fetch = fetch, retryMs = 1500): S
       volume: r.volume || undefined,
       issue: r.issue || undefined,
       firstPage: (r.pages || r.elocationid?.match(/^e\d+$/)?.[0] || '').split(/[-,;]/)[0] || undefined,
-      journal: r.source,
+      journals: journalNames(r.source, r.fulljournalname),
       retracted: (r.pubtype ?? []).includes('Retracted Publication'),
     };
   }
@@ -104,20 +112,20 @@ export function createLookup(fetchImpl: typeof fetch = fetch, retryMs = 1500): S
       id: `doi:${String(w.DOI).toLowerCase()}`,
       doi: String(w.DOI).toLowerCase(),
       title: plain(sub && !normalize(title).includes(normalize(sub)) ? `${title}: ${sub}` : title),
-      authors: (w.author ?? []).map((a: any) => a.family ?? a.name ?? a.literal).filter(Boolean).map(plain),
+      authors: (w.author ?? []).map((a: any) => (a.family ? personal(a.family) : a.name ?? a.literal)).filter(Boolean).map(plain),
       years: [...new Set(years)],
       volume: w.volume || undefined,
       issue: w.issue || undefined,
       firstPage: (w.page ?? w['article-number'] ?? '').split(/[-,;]/)[0] || undefined,
-      journal: [w['container-title']].flat()[0],
+      journals: journalNames(w['container-title'], w['short-container-title'], w['container-title-short']),
     };
   }
 
   function titleWords(raw: string): string[] {
-    const body = raw.replace(/\bdoi[:：].*$|https?:\S+|（[^）]*）|\([^)]*\)/gi, ' ');
+    const body = raw.replace(/\s*\((?:19|20)\d{2}[a-z]?\)\.?\s*/g, YEAR_BREAK).replace(/\bdoi[:：].*$|https?:\S+|（[^）]*）|\([^)]*\)/gi, ' ');
     const quoted = body.match(/["“「『]([^"”」』]{15,})["”」』]/)?.[1];
-    const segment = quoted ?? body.split(/(?<=[a-z0-9)?])[.?]\s+|\bet al\.?[,.]?\s|(?<=[A-Z]{1,3})\.\s+/).map((s) => s.trim()).filter((s) => /[a-z]{3}/.test(s) && !/^(?:\p{Lu}[\p{L}'-]+ [A-Z]{1,3},?\s*)+$/u.test(s)).sort((a, b) => b.length - a.length)[0] ?? '';
-    return normalize(segment).split(' ').filter((w) => /^[a-z0-9]+$/.test(w) && w.length > 3).slice(0, 9);
+    const segment = quoted ?? body.split(/(?<=[a-z0-9)?])[.?]\s+|\bet al\.?[,.]?\s|(?<=[A-Z]{1,3})\.\s+|\u0001/).map((s) => s.trim()).filter((s) => /[a-z]{3}/.test(s) && !/^(?:\p{Lu}[\p{L}'-]+ [A-Z]{1,3},?\s*)+$/u.test(s)).sort((a, b) => b.length - a.length)[0] ?? '';
+    return normalize(segment).split(' ').filter((w) => /^[a-z0-9]+$/.test(w) && w.length > 3 && !UNINDEXED.has(w)).slice(0, 9);
   }
 
   const europepmc = paced(100);

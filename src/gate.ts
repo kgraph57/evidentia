@@ -9,7 +9,8 @@ export interface PaperRecord {
   volume?: string;
   issue?: string;
   firstPage?: string;
-  journal?: string;
+  /** Every name the registries give the journal: abbreviation, full name, short title. */
+  journals?: string[];
   doi?: string;
   pmid?: string;
   retracted?: boolean;
@@ -35,32 +36,37 @@ export type Verdict =
 
 export const DOI = /\b10\.\d{4,9}\/[-._;()/:a-zA-Z0-9<>]+/;
 const PMID = /(?:PMID[:：]?\s*|pubmed\.ncbi\.nlm\.nih\.gov\/)(\d{4,8})(?!\d)/i;
-const PAGE = String.raw`([A-Za-z]{0,3}\d+)`;
-const YEAR = String.raw`((?:19|20)\d{2})`;
-const ISSUE = String.raw`(?:[(（]([^)）]{1,20})[)）])?`;
-const LOCATORS: Array<[RegExp, (m: RegExpMatchArray) => Omit<Locator, 'text'>]> = [
-  [new RegExp(String.raw`\b${YEAR}\b[^;:\d]{0,14}(?:\d{1,2}(?:\s*[-–]\s*\d{1,2})?\s*)?;\s*(\d{1,4})\s*${ISSUE}\s*[:：]\s*${PAGE}`), (m) => ({ year: m[1]!, volume: m[2], issue: m[3], page: m[4]! })],
-  [new RegExp(String.raw`\b${YEAR}\s*;\s*\((\d{1,3})\)\s*[:：]\s*${PAGE}`), (m) => ({ year: m[1]!, issue: m[2], page: m[3]! })],
-  [new RegExp(String.raw`\(${YEAR}[a-z]?(?:,[^)]*)?\)[^]*?,\s*(\d{1,4})\s*${ISSUE}\s*,\s*(?:pp?\.?\s*)?${PAGE}(?=\s*[-–.•]|\s*$)`), (m) => ({ year: m[1]!, volume: m[2], issue: m[3], page: m[4]! })],
-  [new RegExp(String.raw`(?<![\d.:])(\d{1,4})\s*${ISSUE}\s*[:：]\s*${PAGE}(?:\s*[-–]\s*\w+)?\s*[,，、.]?\s*[(（]?${YEAR}(?!\d)`), (m) => ({ volume: m[1], issue: m[2], page: m[3]!, year: m[4]! })],
+const PAGE = String.raw`(?<page>[A-Za-z]{0,3}\d+(?:\.e\d+)?)`;
+const YEAR = String.raw`(?<year>(?:19|20)\d{2})`;
+const MONTH = String.raw`\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?`;
+const VOLUME = String.raw`(?<!${MONTH}\s)(?<volume>\d{1,4})(?:\s*Suppl\.?\s*\d*)?`;
+const ISSUE = String.raw`(?:[(（](?<issue>[^)）]{1,20})[)）])?`;
+const LAST_PAGE = String.raw`(?:\s*[-–]\s*\w+)?`;
+const LOCATORS: RegExp[] = [
+  new RegExp(String.raw`\b${YEAR}\b[^;:\d]{0,14}(?:\d{1,2}(?:\s*[-–]\s*\d{1,2})?\s*)?(?:;\s*|:(?=\d))${VOLUME}\s*${ISSUE}\s*[:：]\s*${PAGE}`),
+  new RegExp(String.raw`\b${YEAR}\s*;\s*\((?<issue>\d{1,3})\)\s*[:：]\s*${PAGE}`),
+  new RegExp(String.raw`\(${YEAR}[a-z]?(?:,[^)]*)?\)[^]*?,\s*${VOLUME}\s*${ISSUE}\s*,\s*(?:pp?\.?\s*)?${PAGE}(?=\s*[-–.•]|\s*$)`),
+  new RegExp(String.raw`(?<![\d.:])${VOLUME}\s*${ISSUE}\s*[:：]\s*${PAGE}${LAST_PAGE}\s*[,，、.]?\s*[(（]?${YEAR}(?!\d)`),
+  new RegExp(String.raw`(?<!\d)${VOLUME}\s*${ISSUE},\s*${PAGE}${LAST_PAGE}\.?\s*\(${YEAR}\)\.?\s*$`),
+  new RegExp(String.raw`(?:\(|(?<=\.\s))${YEAR}[a-z]?[).]\s(?:[^]*?\s)?${VOLUME}\s*${ISSUE}\s*[:：,]\s*${PAGE}${LAST_PAGE}\.?\s*$`),
 ];
 
 interface Locator { text: string; year: string; volume?: string; issue?: string; page: string }
 
-/** Year, volume, issue and page, in Vancouver, APA, Cochrane or year-last order. */
+/** Year, volume, issue and page, in Vancouver, APA, Cochrane, year-last, Science or Springer order. */
 function locate(raw: string): Locator | null {
-  for (const [pattern, read] of LOCATORS) {
+  for (const pattern of LOCATORS) {
     const m = raw.match(pattern);
-    if (m) return { text: m[0], ...read(m) };
+    if (m?.groups) return { text: m[0], year: m.groups.year!, volume: m.groups.volume, issue: m.groups.issue, page: m.groups.page! };
   }
   return null;
 }
 
-const PUBLISHER = /\bIn:|\beds?\b|Press\b|Publish|Elsevier|Springer\b|Penguin|Random House|Routledge|McGraw|Books?\b|Brookes|Pearson|Wiley\b|Freeman\b|arXiv|https?:/i;
-const PERSON = /^\s*\p{Lu}[\p{L}'’-]+(?:\s\p{Lu}[\p{L}'’-]+)?,?\s+(?:[A-Z]{1,3}\b|[A-Z]\.)/u;
+const PUBLISHER = /\bIn:|(?<!Blood )\bPress\b|Publish|Elsevier|Springer\b|Penguin|Random House|Routledge|McGraw|Books?\b|Brookes|Pearson|Wiley\b|Freeman\b|arXiv|https?:/i;
+const PERSON = /^\s*(?:\p{Lu}[\p{L}'’‐-]+(?:\s\p{Lu}[\p{L}'’‐-]+)?,?\s+(?:[A-Z]{1,4}\b|[A-Z]\.)|(?:[A-Z]\.\s?){1,3}\p{Lu}[\p{L}'’‐-]+,)/u;
 
 /** "Surname AB, et al. Title. Journal. 2015." and 'Roe, L. "Title." Journal, 2019.' name a paper even without volume and page. */
-const namesPaper = (raw: string): boolean => (/\bet\s+al\b/.test(raw) || PERSON.test(raw)) && /\b(?:19|20)\d{2}\b/.test(raw) && !PUBLISHER.test(raw);
+const namesPaper = (raw: string): boolean => (/\bet\s+al\b/.test(raw) || PERSON.test(raw)) && /\b(?:19|20)\d{2}\b/.test(raw) && !PUBLISHER.test(raw) && !/\b[Ee]ds?\b/.test(raw);
 const HEADING = /^#{1,6}\s*(?:\d+[.．]\s*)?(?:主な|主張ごとの|主張と|この原稿の)?(?:参考文献|引用文献|参考・出典|参考資料|参照資料|参考リンク|参考情報|参考|出典|文献|情報源|References|Bibliography|Sources|Further Reading)(?:一覧|リスト|と編集注|・編集注|と適用|・引用)?(?![\p{L}\p{N}])/iu;
 
 export function normalize(s: string): string {
@@ -130,7 +136,7 @@ export function extractReferences(text: string): Reference[] {
       const listed = (section || card) && /^\s*(?:[-*]\s|\[?\d{1,3}[\].)]|【\d+】)/.test(piece) && normalize(piece).length > 12;
       const isArticle = Boolean(doi || pmid || locate(piece) || (listed && namesPaper(piece.replace(/^\s*(?:[-*•]\s*|\[?\d{1,3}[\].)]\s*|【\d+】)/, ''))));
       if (!isArticle && !listed) continue;
-      const raw = piece.length > 900 ? windowAround(piece, doi ?? pmid ?? locate(piece)?.text ?? '') : piece;
+      const raw = piece.length > 900 && !listed ? windowAround(piece, doi ?? pmid ?? locate(piece)?.text ?? '') : piece;
       const body = raw.replace(/^\s*(?:[-*]\s+|\[?\d{1,3}[\].)]\s*|【\d+】)/, '');
       const key = createHash('sha256').update(normalize(body)).digest('hex').slice(0, 16);
       if (seen.has(key)) continue;
@@ -157,23 +163,27 @@ interface Span { start: number; end: number; coverage: number; missing: string[]
 const SMALL = new Set(['a', 'an', 'the', 'of', 'and', 'or', 'in', 'on', 'for', 'to', 'with', 'by', 'from', 'at', 'as', 'is', 'are', 'vs', 'versus']);
 /** British and American spelling, and plurals, are the same word. */
 const spelling = (w: string): string => w.replace(/ise(d|s|r)?$|yse(d|s)?$/, (m) => m.replace('s', 'z')).replace(/isation/, 'ization').replace(/ising$/, 'izing').replace(/aem/g, 'em').replace(/aed/g, 'ed').replace(/oed/g, 'ed').replace(/our(s|al)?$/, 'or$1').replace(/(?<=[a-z]{3})s$/, '');
+const contentWords = (s: string): string[] => normalize(s).split(' ').map(spelling).filter((w) => w && !SMALL.has(w));
 
-/** Find where a record's title sits inside the written reference. */
+/** Find where a record's title sits inside the written reference. A word written in two parts, or two words written as one, counts as written. */
 function locateTitle(raw: string, title: string): Span | null {
   const words = [...raw.matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu)].map((m) => ({ w: spelling(squash(m[0])), at: m.index, end: m.index + m[0].length })).filter((x) => x.w);
   const t = normalize(title).split(' ').filter(Boolean).map(spelling);
   if (!t.length) return null;
+  const width = (j: number, k: number): number => (words[j]!.w === t[k] ? 1 : j + 1 < words.length && words[j]!.w + words[j + 1]!.w === t[k] ? 2 : 0);
+  const joins = (j: number, k: number): boolean => k + 1 < t.length && words[j]!.w === t[k]! + t[k + 1]!;
   let best: Span | null = null;
   for (let s = 0; s < words.length; s++) {
-    if (words[s]!.w !== t[0] && words[s]!.w !== t[1]) continue;
+    if (!width(s, 0) && !joins(s, 0) && words[s]!.w !== t[1]) continue;
     let i = s;
     let hit = 0;
     let last = s;
     const missing: string[] = [];
     for (let k = 0; k < t.length && i < words.length; k++) {
       let j = i;
-      while (j < words.length && j < i + 4 && words[j]!.w !== t[k]) j++;
-      if (j < words.length && words[j]!.w === t[k]) { hit++; last = j; i = j + 1; } else missing.push(t[k]!);
+      while (j < words.length && j < i + 4 && !width(j, k) && !joins(j, k)) j++;
+      const n = j < words.length ? width(j, k) : 0;
+      if (n) { hit++; last = j + n - 1; i = j + n; } else if (j < words.length && joins(j, k)) { hit += 2; last = j; i = j + 1; k++; } else missing.push(t[k]!);
     }
     const coverage = hit / Math.max(t.length, last - s + 1);
     if (!best || coverage > best.coverage) best = { start: words[s]!.at, end: words[last]!.end, coverage, missing };
@@ -183,14 +193,16 @@ function locateTitle(raw: string, title: string): Span | null {
 
 function titleMatches(raw: string, title: string): Span | null {
   const full = locateTitle(raw, title);
-  if (full && full.coverage >= 0.8 && full.missing.every((w) => SMALL.has(w)) && inserted(raw, full, title)) return full;
+  if (full && full.coverage >= 0.8 && full.missing.every((w) => SMALL.has(w)) && inserted(raw, full, title) && !/^\s+(?!https?:|doi\b)[a-z]/.test(raw.slice(full.end))) return full;
   const main = title.split(/[:：?？.]\s/)[0]!;
   if (main !== title && normalize(main).split(' ').length >= 4) {
     const short = locateTitle(raw, main);
     if (short && short.coverage >= 0.99) {
-      const after = raw.slice(short.end).match(/^\s*[:：]\s*([^.]{12,})/)?.[1];
-      const rest = title.slice(main.length);
-      if (!after || normalize(rest).startsWith(normalize(after).split(' ').slice(0, 3).join(' '))) return short;
+      const after = raw.slice(short.end).match(/^\s*([:：.?？])\s*([^.]{12,})/);
+      const rest = contentWords(title.slice(main.length));
+      const written = after ? contentWords(after[2]!) : [];
+      const journalNext = after && /[.?？]/.test(after[1]!) && !written.some((w) => rest.includes(w));
+      if (!after || journalNext || written.slice(0, rest.length).every((w, i) => w === rest[i])) return short;
     }
   }
   return openingOf(raw, title);
@@ -202,12 +214,16 @@ function inserted(raw: string, span: Span, title: string): boolean {
   return normalize(raw.slice(span.start, span.end)).split(' ').map(spelling).every((w) => own.has(w) || SMALL.has(w) || [...own].some((o) => o.includes(w) || w.includes(o)));
 }
 
-/** A long title written only up to a natural stop. At least six words, exact, and nothing invented after them. */
+/** A long title written only up to a natural stop. At least six words, exact, and what follows up to the next full stop does not go on with the title's other words. */
 function openingOf(raw: string, title: string): Span | null {
   const t = normalize(title).split(' ');
   for (let n = t.length - 1; n >= Math.max(6, Math.ceil(t.length * 0.4)); n--) {
     const part = locateTitle(raw, t.slice(0, n).join(' '));
-    if (part && part.coverage >= 0.99) return /^\s*(?:[.．。,、:：;?!…)"”」』*_〔[（(]|$|[-—]\s)/.test(raw.slice(part.end)) ? part : null;
+    if (!part || part.coverage < 0.99) continue;
+    const next = raw.slice(part.end);
+    const rest = new Set(contentWords(t.slice(n).join(' ')));
+    const continued = contentWords(next.split(/[.．。?？!](?:\s|$)/)[0]!).some((w) => rest.has(w));
+    return /^\s*(?:[.．。,、:：;?!…)"”」』*_〔[（(]|$|[-—]\s)/.test(next) && !continued ? part : null;
   }
   return null;
 }
@@ -217,7 +233,7 @@ function writesTitle(raw: string): boolean {
   return raw
     .replace(/https?:\S+/g, ' ')
     .replace(new RegExp(DOI.source, 'g'), ' ')
-    .split(/[.?!:;|"“”「」『』（）()*_`]|[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}、。]+/u)
+    .split(/[.?!;|"“”「」『』（）()*_`]|[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}、。]+/u)
     .some((part) => {
       const words = part.trim().split(/\s+/).filter((w) => /[A-Za-z]/.test(w));
       const initials = words.filter((w) => /^[A-Z]{1,3},?$/.test(w)).length;
@@ -225,23 +241,35 @@ function writesTitle(raw: string): boolean {
     });
 }
 
-const CORPORATE = /\b(?:Committee|Subcommittee|Group|Society|Academy|Association|Collaborat\w+|Consortium|Initiative|Network|Organi[sz]ation|Council|Institute|College|Section|Centers?|Panel|Investigators|Foundation|Guidelines?|Report|Statement|Task|Force|Team|Board|Department|Ministry|Federation|League|Union|Nations|Agency)\b|\/|^[A-Z]{2,}(?:[\s-]|$)/;
-const CORPORATE_PHRASE = /(?:(?:\p{Lu}[\p{L}-]*|and|of|for|the)\s+)*\b(?:Centers? for|Committee|Subcommittee|Council|Section|Society|Academy|Association|Task Force|Working Group|Study Group|Collaborat\w+|Consortium)\b[^;.]*/gu;
+/** Whether the text writes most of a title's content words, which marks a short title that writesTitle does not see. */
+function writesMostOf(raw: string, title: string): boolean {
+  const written = new Set(contentWords(raw));
+  const words = contentWords(title);
+  const hits = words.filter((w) => written.has(w)).length;
+  return hits >= 2 && hits * 2 > words.length;
+}
 
-/** Surnames as written before the title, or after an explicit author label. */
-function writtenAuthors(raw: string, title: Span | null): { names: string[]; leading: boolean } {
+const CORPORATE = /\b(?:Committee|Subcommittee|Group|Society|Academy|Association|Collaborat\w+|Consortium|Initiative|Network|Organi[sz]ation|Council|Institute|College|Section|Centers?|Panel|Investigators|Registry|Project|Foundation|Guidelines?|Report|Statement|Task|Force|Team|Board|Department|Ministry|Federation|League|Union|Nations|Agency)\b|\/|^[A-Z]{2,}(?:[\s-]|$)/;
+const CORPORATE_PHRASE = /(?:(?:\p{Lu}[\p{L}-]*|and|of|for|the)\s+)*\b(?:Centers? for|Committee|Subcommittee|Council|Section|Society|Academy|Association|Task Force|Working Group|Study Group|Collaborat\w+|Consortium)\b[^;.,]*(?:,\s*\p{Lu}[\p{L}‐-]*(?:\s\p{Lu}[\p{L}‐-]*)*(?=\s*[.(]))?/gu;
+
+/** Surnames as written before the title, or after an explicit author label. The last `tail` follow an APA ellipsis and end the author list. */
+function writtenAuthors(raw: string, title: Span | null): { names: string[]; tail: number; leading: boolean } {
   const label = raw.match(/(?:著者|Authors?)[名]?\s*[:：]\s*([^•\n。]{3,300}?)(?=(?:•|\n|。|所属|掲載|雑誌|出版|DOI|$))/i)?.[1];
   const source = label ?? (title ? raw.slice(0, title.start) : raw.match(/^[^.]{3,300}\./)?.[0] ?? '');
-  if (!label && /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(source)) return { names: [], leading: false };
-  const names = source
+  if (!label && /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(source)) return { names: [], tail: 0, leading: false };
+  const read = (list: string): string[] => list
+    .replace(/\bet\s+al\b[^]*$/i, ' ')
+    .split(/,|;|&|、|／|\band\b/)
+    .map((p) => p.replace(/\bet\s+al\b\.?|ほか|他$|\([^)]*\)/gi, ' ').split(/\s+/).filter((w) => w && !/^(?:[A-Z]{1,4}|[A-Z](?:\.?[-‐][A-Z]|\.[A-Z])*\.?|(?:[A-Z]\.)+|Jr\.?|Sr\.?|II+|\d+\w*)[.]?$/.test(w)).join(' ').replace(/[.:\s-]+$/, '').trim())
+    .filter((p) => /^\p{Lu}|^(?:de|van|von|der|den|la|le|el|al|di|da|dos|ten|te)\s/iu.test(p) && p.length > 1 && p.split(/\s+/).length < 5 && !CORPORATE.test(p));
+  const [head = '', omitted = ''] = source
     .replace(/["“”「『*_]/g, ' ')
     .replace(/PubMed|PMID[:：]?\s*\d+|—/gi, ' ')
     .replace(CORPORATE_PHRASE, ' ')
     .replace(/（[^）]*）/g, ' ')
-    .split(/,|;|&|、|／|\band\b/)
-    .map((p) => p.replace(/\bet\s+al\b\.?|ほか|他$|\([^)]*\)/gi, ' ').split(/\s+/).filter((w) => w && !/^(?:[A-Z]{1,4}|[A-Z](?:[.-][A-Z])*\.?|(?:[A-Z]\.)+|Jr\.?|Sr\.?|II+|\d+\w*)[.]?$/.test(w)).join(' ').replace(/[.:\s-]+$/, '').trim())
-    .filter((p) => /^\p{Lu}|^(?:de|van|von|der|den|la|le|el|al|di|da|dos|ten|te)\s/iu.test(p) && p.length > 1 && p.split(/\s+/).length < 5 && !CORPORATE.test(p));
-  return { names, leading: !/最終|責任/.test(source) };
+    .split(/,\s*(?:…|\.\s?\.\s?\.)/);
+  const tail = read(omitted);
+  return { names: [...read(head), ...tail], tail: tail.length, leading: !/最終|責任/.test(source) };
 }
 
 function surname(author: string): string {
@@ -260,26 +288,56 @@ function sameSurname(written: string, author: string): boolean {
   return parts.includes(a) || (parts.length > 1 && w.endsWith(a)) || (a.length > 4 && (a.startsWith(w) || a.endsWith(w)) && w.length > 3);
 }
 
+const journalWords = (name: string): string[] => normalize(name.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')).split(' ').filter((w) => w && (w === 'a' || !SMALL.has(w)));
+
+/** Each written word is the name's word or a shortening of it, the initials of several of its words, or several of its words written as one. */
+function aligns(written: string[], name: string[], i = 0, j = 0): boolean {
+  if (i === written.length || j === name.length) return i === written.length && j === name.length;
+  if (name[j]!.startsWith(written[i]!) && aligns(written, name, i + 1, j + 1)) return true;
+  for (let k = 2; j + k <= name.length; k++) {
+    const words = name.slice(j, j + k);
+    if ((written[i] === words.map((w) => w[0]).join('') || written[i] === words.join('')) && aligns(written, name, i + 1, j + k)) return true;
+  }
+  return false;
+}
+
+const titled = (name: string): string[] => [name, name.split(/\s*:\s+/)[0]!];
+
+/** Whether the text names this journal: its full name, an abbreviation of each word, or its initials. */
+export function namesJournal(text: string, name: string): boolean {
+  return titled(text).some((t) => titled(name).some((n) => aligns(journalWords(t), journalWords(n))));
+}
+
+/** The journal as written: what follows the title up to the first number, the year or the volume in every style. */
+function writtenJournal(raw: string, title: Span): string | null {
+  const rest = raw.slice(title.end);
+  const end = rest.search(/(?<![\p{L}\p{N}])\d/u);
+  const text = end < 0 ? '' : rest.slice(0, end).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})\]]+$/gu, '');
+  return /\p{L}/u.test(text) ? text : null;
+}
+
 /** Everything that differs between a written reference and the registry record. */
 export function compare(raw: string, rec: PaperRecord): string[] {
   const problems: string[] = [];
   const title = titleMatches(raw, rec.title);
-  const { names, leading } = writtenAuthors(raw, title);
+  const { names, tail, leading } = writtenAuthors(raw, title);
   const locator = locate(raw);
   const people = rec.authors.filter((a) => !CORPORATE.test(a));
   if (!title) {
     const lead = people[0] ? surname(people[0]) : '';
     const cited = [...raw.matchAll(/(\p{Lu}[\p{L}'’-]+)(?:\s+[A-Z]{1,3})?\s*(?:et al|ら|ほか|&|and\b|,)/gu)].some((m) => squash(m[1]!) === lead);
     const named = cited || names.some((n) => people.some((x) => sameSurname(n, x))) || (lead.length > 3 && normalize(raw).split(' ').includes(lead));
-    if (writesTitle(raw)) problems.push('title');
+    if (writesTitle(raw) || writesMostOf(raw, rec.title)) problems.push('title');
     else if (!named) problems.push('no title or author written');
   }
   if (title && names.length && people.length) {
     const unknown = names.filter((n) => !people.some((a) => sameSurname(n, a)));
     if (unknown.length) problems.push(`authors: ${unknown.join(', ')}`);
     else if (!sameSurname(names[0]!, people[0]!)) problems.push(`first author: ${names[0]}`);
-    else if (leading && names.some((n, i) => people[i] && !sameSurname(n, people[i]!))) problems.push(`author order: ${names.join(', ')}`);
+    else if (leading && names.some((n, i) => { const a = i < names.length - tail ? people[i] : people.at(i - names.length); return a && !sameSurname(n, a); })) problems.push(`author order: ${names.join(', ')}`);
   }
+  const journal = title && writtenJournal(raw, title);
+  if (journal && rec.journals?.length && !rec.journals.some((name) => namesJournal(journal, name))) problems.push(`journal: ${journal}`);
   const years = [...raw.replace(new RegExp(DOI.source, 'g'), ' ').matchAll(/(?<!\d)((?:19|20)\d{2})(?!\d)/g)].map((m) => Number(m[1]));
   if (locator) {
     const { year: y, volume: vol, page } = locator;
@@ -297,13 +355,17 @@ export function compare(raw: string, rec: PaperRecord): string[] {
   const pmid = raw.match(PMID)?.[1];
   if (doi && rec.doi && cleanDoi(doi) !== rec.doi.toLowerCase()) problems.push(`doi: ${cleanDoi(doi)}`);
   if (pmid && rec.pmid && pmid !== rec.pmid) problems.push(`pmid: ${pmid}`);
+  const placed = locator && rec.years.length && (rec.firstPage || (rec.volume && locator.volume));
+  const identified = (doi && rec.doi) || (pmid && rec.pmid);
+  if (!title && !placed && !identified && !problems.length) problems.push('only the author matches');
+  if (title && names.length && !people.length && !placed && !identified && !problems.length) problems.push('the record has no author or page to compare');
   return problems;
 }
 
 export function formatRecord(r: PaperRecord): string {
   const authors = r.authors.length > 3 ? `${r.authors.slice(0, 3).join(', ')}, et al` : r.authors.join(', ');
   const place = [r.years[0], r.volume && `;${r.volume}`, r.volume && r.issue && `(${r.issue})`, r.volume && r.firstPage && `:${r.firstPage}`].filter(Boolean).join('');
-  return `${authors}. ${r.title.replace(/\.$/, '')}. ${r.journal ?? ''}. ${place}.${r.doi ? ` doi:${r.doi}` : ''}${r.pmid ? ` PMID ${r.pmid}` : ''}`;
+  return `${authors}. ${r.title.replace(/\.$/, '')}. ${r.journals?.[0] ?? ''}. ${place}.${r.doi ? ` doi:${r.doi}` : ''}${r.pmid ? ` PMID ${r.pmid}` : ''}`;
 }
 
 export interface Lookup {
@@ -322,8 +384,20 @@ export async function verifyReference(ref: Reference, lookup: Lookup): Promise<V
   const byDoi = ref.doi ? await lookup.byDoi(ref.doi) : null;
   if (ref.doi && !byDoi) problems.push(`DOI ${ref.doi} is not registered`);
   if (byDoi) found.push(byDoi);
+  const samePaper = (a: PaperRecord, b: PaperRecord): boolean => Boolean((a.doi && a.doi === b.doi) || (a.pmid && a.pmid === b.pmid));
+  const filled = (r: PaperRecord): PaperRecord => found.filter((s) => s !== r && samePaper(r, s)).reduce((m, s) => ({
+    ...m,
+    authors: m.authors.length ? m.authors : s.authors,
+    years: m.years.length ? m.years : s.years,
+    volume: m.volume ?? s.volume,
+    issue: m.issue ?? s.issue,
+    firstPage: m.firstPage ?? s.firstPage,
+    doi: m.doi ?? s.doi,
+    pmid: m.pmid ?? s.pmid,
+    retracted: m.retracted ?? s.retracted,
+  }), r);
   const settled = (): Verdict | null => {
-    for (const r of found) {
+    for (const r of found.map(filled)) {
       if (compare(ref.raw, r).length || problems.length) continue;
       return r.retracted ? { status: 'retracted', problems: ['retracted'], correct: formatRecord(r), id: r.id } : { status: 'verified', id: r.id };
     }
@@ -335,10 +409,15 @@ export async function verifyReference(ref: Reference, lookup: Lookup): Promise<V
   const second = settled();
   if (second) return second;
   const near = found
+    .map(filled)
     .map((r) => ({ r, d: compare(ref.raw, r), t: titleMatches(ref.raw, r.title) }))
     .filter((x) => x.t)
     .sort((a, b) => a.d.length - b.d.length)[0];
-  const opened = [byPmid, byDoi].find((x) => x && !compare(ref.raw, x).some((d) => /^(?:authors|first author|volume|page|year|no title)/.test(d)) && normalize(ref.raw).split(' ').includes(surname(x.authors[0] ?? '-')));
+  const place = locate(ref.raw);
+  const lead = writtenAuthors(ref.raw, null).names[0];
+  const offTitle = !near && place?.volume && lead ? found.map(filled).find((r) => r.volume === place.volume && r.years.includes(Number(place.year)) && r.authors[0] && sameSurname(lead, r.authors[0]) && compare(ref.raw, r).every((d) => d === 'title')) : undefined;
+  if (offTitle) return { status: 'mismatch', problems: [...problems, 'title'], correct: formatRecord(offTitle), id: offTitle.id };
+  const opened = [byPmid, byDoi].map((x) => x && filled(x)).find((x) => x && !compare(ref.raw, x).some((d) => /^(?:authors|first author|volume|page|year|no title)/.test(d)) && normalize(ref.raw).split(' ').includes(surname(x.authors[0] ?? '-')));
   if (!near && opened) return { status: 'mismatch', problems: [...problems, ...compare(ref.raw, opened)], correct: formatRecord(opened), id: opened.id };
   const sameFirstAuthor = near && !near.d.some((d) => d.startsWith('first author')) && (near.d.length < 2 || !near.d.some((d) => d.startsWith('authors')));
   if (near && (sameFirstAuthor || near.d.length <= 2)) return { status: 'mismatch', problems: [...problems, ...near.d], correct: formatRecord(near.r), id: near.r.id };
