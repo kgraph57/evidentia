@@ -4,7 +4,7 @@ All notable changes to Evidentia are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/) and the
 [Keep a Changelog](https://keepachangelog.com/) format.
 
-## [Unreleased]
+## [1.3.0] — 2026-12-16
 
 ### Added
 
@@ -134,6 +134,8 @@ First public release. Evidentia becomes a tool, not just a prompt.
 - Reference-file paths in `SKILL.md` are now relative and plugin-portable.
 - README rebuilt around a one-line install, a real demo, and the citation layer.
 
+[1.3.0]: https://github.com/kgraph57/evidentia/releases/tag/v1.3.0
+[1.2.0]: https://github.com/kgraph57/evidentia/releases/tag/v1.2.0
 [1.1.1]: https://github.com/kgraph57/evidentia/releases/tag/v1.1.1
 [1.1.0]: https://github.com/kgraph57/evidentia/releases/tag/v1.1.0
 [1.0.0]: https://github.com/kgraph57/evidentia/releases/tag/v1.0.0

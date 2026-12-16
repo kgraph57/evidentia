@@ -1,6 +1,6 @@
 {
   "name": "evidentia",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Catch AI-fabricated medical citations before you publish. Verifies DOIs, PMIDs, arXiv IDs, NCT records, and metadata against public registries; grades the result in a 4-tier classification. CLI + MCP server.",
   "keywords": [
     "medical",

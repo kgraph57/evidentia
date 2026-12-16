@@ -23,8 +23,8 @@ The weekly CI job runs the benchmark with the live tests and fails below 100%.
 | Date | Engine | Cases | Verified as the right paper | Verified as another paper | Blocked |
 | --- | --- | ---: | ---: | ---: | ---: |
 | 2026-12-15 | 1.2.0 | 400 | 359 (89.8%) | 0 | 41 (10.3%) |
-| 2026-12-16 | 22ca3ff, unreleased | 400 | 378 (94.5%) | 0 | 22 (5.5%) |
-| 2026-12-16 | 6138d61, unreleased, compares the journal | 400 | 378 (94.5%) | 0 | 22 (5.5%) |
+| 2026-12-16 | 22ca3ff, not released: 1.3.0 without the journal comparison | 400 | 378 (94.5%) | 0 | 22 (5.5%) |
+| 2026-12-16 | 1.3.0, compares the journal | 400 | 378 (94.5%) | 0 | 22 (5.5%) |
 
 A blocked reference is one the gate reports as `mismatch`, `not-found` or `needs-person`. Blocked does not mean the gate was wrong. Reference lists written by people hold errors, so each of the 22 blocked references of the second run was read against the registry record. The third run blocked the same 22, and comparing the journal blocked no reference that the second run verified.
 
@@ -41,7 +41,7 @@ A blocked reference is one the gate reports as `mismatch`, `not-found` or `needs
 
 Each copy changes one thing in a reference that 1.2.0 verified. All three engines read the same 1,034 texts ([gate-altered.jsonl](gate-altered.jsonl)). A miss is a copy that came back `verified`.
 
-| What was changed | Copies | Missed by 1.2.0 | Missed by 22ca3ff | Missed by 6138d61 |
+| What was changed | Copies | Missed by 1.2.0 | Missed by 22ca3ff | Missed by 1.3.0 |
 | --- | ---: | ---: | ---: | ---: |
 | Year | 150 | 2 (1.3%) | 0 | 0 |
 | Volume | 147 | 36 (24.5%) | 4 (2.7%) | 4 (2.7%) |
