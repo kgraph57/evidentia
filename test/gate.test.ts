@@ -304,6 +304,15 @@ test('the year after the authors, then volume, pages at the end, is an article c
   assert.equal(kindOf('World Health Organization (2021) Measles fact sheet. Accessed March 3, 2021.'), 'other');
 });
 
+test('a date with a clock time is not a reference', () => {
+  assert.deepEqual(extractReferences('# 題\n\n**公開日:** Fri, 01 Aug 2025 06:00:00 +0900\n\n本文です。\n'), []);
+  assert.deepEqual(extractReferences('Published: August 1, 2025, 18:30:05 GMT\n'), []);
+  assert.deepEqual(extractReferences('Updated 1 Aug 2025 at 6:00:00 by the editor.\n'), []);
+  assert.equal(kindOf("Lagunas-Rangel FA. Deciphering the whale's secrets to have a long life. Exp Gerontol. 2021:151:111425."), 'article');
+  assert.equal(kindOf('Smith J, Doe A. Sleep and recovery in athletes. PLoS One. 2016 Jan 5:11(1):e0146000.'), 'article');
+  assert.equal(kindOf('Smith J, Doe A. Sleep and recovery in athletes. J Sleep. 2016 Jan 5:18:22.'), 'article');
+});
+
 test('Vancouver with a colon after the year is an article compared on year, volume and page', () => {
   const colon = 'Deciphering Developmental Disorders Study. Large-scale discovery of novel genetic causes of developmental disorders. Nature. 2015:519(7542):223–228.';
   const ddd: PaperRecord = { id: 'x', title: 'Large-scale discovery of novel genetic causes of developmental disorders.', authors: ['Deciphering Developmental Disorders Study'], years: [2015, 2014], volume: '519', issue: '7542', firstPage: '223' };

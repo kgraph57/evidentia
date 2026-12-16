@@ -4,6 +4,12 @@ All notable changes to Evidentia are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/) and the
 [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [Unreleased]
+
+### Fixed
+
+- **A date with a clock time is no longer read as a reference.** 1.3.0 took `Fri, 01 Aug 2025 06:00:00 +0900` in running text for a year, a volume and a page, and blocked the file for a reference that had no proof. A year followed by `hh:mm:ss` is now skipped. `Exp Gerontol. 2021:151:111425.` and `2016 Jan 5:11(1):e0146000.` are still read.
+
 ## [1.3.0] — 2026-12-16
 
 ### Added
