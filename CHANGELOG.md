@@ -4,6 +4,12 @@ All notable changes to Evidentia are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/) and the
 [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [1.3.1] — 2026-12-16
+
+### Fixed
+
+- **A date with a clock time is no longer read as a reference.** 1.3.0 took `Fri, 01 Aug 2025 06:00:00 +0900` in running text for a year, a volume and a page, and blocked the file for a reference that had no proof. A year followed by `hh:mm:ss` is now skipped. `Exp Gerontol. 2021:151:111425.` and `2016 Jan 5:11(1):e0146000.` are still read.
+
 ## [1.3.0] — 2026-12-16
 
 ### Added
@@ -134,6 +140,7 @@ First public release. Evidentia becomes a tool, not just a prompt.
 - Reference-file paths in `SKILL.md` are now relative and plugin-portable.
 - README rebuilt around a one-line install, a real demo, and the citation layer.
 
+[1.3.1]: https://github.com/kgraph57/evidentia/releases/tag/v1.3.1
 [1.3.0]: https://github.com/kgraph57/evidentia/releases/tag/v1.3.0
 [1.2.0]: https://github.com/kgraph57/evidentia/releases/tag/v1.2.0
 [1.1.1]: https://github.com/kgraph57/evidentia/releases/tag/v1.1.1
